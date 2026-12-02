@@ -163,6 +163,17 @@ body.locked main,body.locked header,body.locked #notice{visibility:hidden}
 .dlgmsg.bad{background:var(--tint);border-left-color:var(--red);color:var(--ink)}
 input.bad,select.bad,textarea.bad{border:2px solid var(--red)!important;background:var(--tint)}
 .badnote{color:var(--red);font-size:13px;font-weight:700;margin-top:2px}
+.ucard{border-top:2px solid var(--ink);padding:14px 0 16px}
+.uhead{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1.2fr);gap:10px;align-items:end}
+.uhead label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600}
+.uemail{font-weight:700;overflow-wrap:anywhere;padding-bottom:12px}
+.uscope{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1fr) minmax(0,1.5fr);gap:12px 18px;margin-top:12px}
+.ulab{font-size:13px;font-weight:700;margin-bottom:4px}
+.uchk{display:flex;align-items:center;gap:8px;font-size:14px;min-height:30px}
+.uchk input{width:18px;min-height:18px;accent-color:var(--red)}
+.usum{grid-column:1/-1;font-weight:600}
+#usersDlg{width:min(860px,calc(100vw - 24px))}
+@media(max-width:700px){.uhead,.uscope{grid-template-columns:minmax(0,1fr)}}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;font-weight:600;max-width:calc(100vw - 32px);z-index:9;display:none}
 .filelink{color:inherit;font-weight:600}
 @media(max-width:600px){.fgrid{grid-template-columns:minmax(0,1fr)}table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--grey);font-size:13px;text-align:left}.stack td:empty{display:none}.stack td.first{display:block;text-align:left}.stack td.first::before{content:none}.tt .d{font-size:34px}}
@@ -207,8 +218,8 @@ input.bad,select.bad,textarea.bad{border:2px solid var(--red)!important;backgrou
 <dialog id="dlg"><form id="dlgForm" novalidate></form></dialog>
 <div id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=19"></script>
-<script src="adapter.js?v=19"></script>
+<script src="config.js?v=20"></script>
+<script src="adapter.js?v=20"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -231,6 +242,7 @@ const CHF=[['vesselName','Vessel'],['imo','IMO number'],['vesselType','Vessel ty
 const validImo=x=>{if(!/^\d{7}$/.test(x))return false;let t=0;for(let i=0;i<6;i++)t+=+x[i]*(7-i);return t%10===+x[6]};
 const CURS=[['BRL','BRL, Brazilian real'],['USD','USD, US dollar'],['UYU','UYU, Uruguayan peso']];
 const COUNTRIES=['Brazil','Uruguay','Argentina','Colombia'];
+const scopeList=k=>{const p=window.APP_PROFILE;return p&&p.role!=='admin'&&Array.isArray(p[k])&&p[k].length?p[k]:null};
 const S={country:'all',admin:true,fams:DEF_FAM,svc:'all',contracts:[],loaded:false,tab:'contracts',cat:'all',q:'',sort:'end',arch:false,open:null,canWrite:true,names:{},busy:false};
 let db=null,user=null,assets=null,downloads=null,uid=null,unsub=null,onSubmit=null;
 
@@ -293,7 +305,7 @@ function annual(c){const v=current(c).value||0;if(c.period==='day')return v*365;
 /* rendering */
 function render(){
   $('#newBtn').hidden=!S.canWrite;
-  $('#role').textContent=!db?'':S.admin?'You are the administrator':S.canWrite?'Editor access: you can add and edit contracts':'View-only access';
+  {const pr=window.APP_PROFILE,sc=!S.admin&&window.scopeSummary?window.scopeSummary(pr,S.fams):'';$('#role').textContent=!db?'':(S.admin?'You are the administrator':S.canWrite?'Editor access: you can add and edit contracts':'View-only access')+(sc?' · You see: '+sc:'')}
   if(S.open){const c=S.contracts.find(x=>x.id===S.open);if(c&&c.crew?.versions?.length&&S.canWrite&&db&&!migrating.has(c.id)){migrating.add(c.id);write(c.id,migrateLegacyCrew(c)).catch(()=>{})}if(c){$('#listView').hidden=true;$('#detailView').hidden=false;renderDetail(c);return}S.open=null}
   $('#listView').hidden=false;$('#detailView').hidden=true;
   renderKpis();renderChips();renderDeadlines();
@@ -530,15 +542,15 @@ const opt=(list,sel)=>list.map(o=>{const [k,l]=Array.isArray(o)?o:[o,o];return`<
 const val=id=>form.querySelector('#'+id)?.value.trim()??'';
 
 function contractDlg(c){
-  const isNew=!c;const d=c||{services:[],currency:'BRL',period:'month',category:'service',noticeDays:90,startDate:TODAY,index:'IPCA'};
+  const isNew=!c;const d=c||{services:[],currency:'BRL',period:'month',category:(scopeList('categories')||['service'])[0],noticeDays:90,startDate:TODAY,index:'IPCA'};
   openDlg(`<h2>${isNew?'New contract':'Edit contract details'}</h2>
   ${isNew?'':'<p class="hint">Values change through a new version, so the history stays complete. Edits here are recorded in the change log.</p>'}
   <div class="fgrid">
   <label class="full">Contract title *<input id="f-title" value="${esc(d.title||'')}" placeholder="e.g. Time charter, MV Atlantic Star" maxlength="160"></label>
   <label>Counterparty *<input id="f-cp" value="${esc(d.counterparty||'')}" placeholder="Company name" maxlength="160"></label>
-  <label>Category<select id="f-cat">${opt(CATS,d.category)}</select></label>
-  <label>Country of contract *<select id="f-country">${d.country?'':'<option value="" selected disabled>Choose a country</option>'}${opt(COUNTRIES,d.country||'')}</select></label>
-  <fieldset id="f-svc" class="full chf"${d.category==='service'?'':' hidden'}><legend>Service families</legend><p class="hint" style="margin:0">Select every type of service this contract covers.</p><div class="famgrid">${S.fams.map(f=>`<label><input type="checkbox" name="svc" value="${esc(f.id)}"${(d.services||[]).includes(f.id)?' checked':''}> ${esc(f.name)}</label>`).join('')}</div></fieldset>
+  <label>Category<select id="f-cat">${opt(scopeList('categories')?CATS.filter(([k])=>scopeList('categories').includes(k)||k===d.category):CATS,d.category)}</select></label>
+  <label>Country of contract *<select id="f-country">${d.country?'':'<option value="" selected disabled>Choose a country</option>'}${opt(scopeList('countries')?COUNTRIES.filter(k=>scopeList('countries').includes(k)||k===d.country):COUNTRIES,d.country||'')}</select></label>
+  <fieldset id="f-svc" class="full chf"${d.category==='service'?'':' hidden'}><legend>Service families</legend><p class="hint" style="margin:0">Select every type of service this contract covers.</p><div class="famgrid">${S.fams.filter(f=>!scopeList('services')||scopeList('services').includes(f.id)||(d.services||[]).includes(f.id)).map(f=>`<label><input type="checkbox" name="svc" value="${esc(f.id)}"${(d.services||[]).includes(f.id)?' checked':''}> ${esc(f.name)}</label>`).join('')}</div></fieldset>
   ${isNew?`<div id="f-lnwrap" class="full"${d.category==='service'?'':' hidden'}>${linesHtml([],d.period)}</div>`:''}
   <fieldset id="f-ch" class="full chf"${d.category==='charter'?'':' hidden'}><legend>Vessel and charter details</legend>
   <div class="fgrid" style="margin-top:4px"><div class="full"><div style="font-size:14px;font-weight:600;margin-bottom:6px">Charter type *</div><div class="seg" role="radiogroup" aria-label="Charter type">${Object.entries(CT).map(([k,t])=>`<label><input type="radio" name="ctype" value="${k}"${(normCT(d.charterType)||'TCP')===k?' checked':''}> ${esc(t.long)}</label>`).join('')}</div><p class="hint" id="f-cthint" style="margin:6px 0 0">${esc(CT[normCT(d.charterType)||'TCP'].hint)}</p></div></div>
@@ -748,7 +760,7 @@ async function write(id,body){
   S.busy=true;body.updatedAt=new Date().toISOString();
   try{await db.collection('contracts').doc(id).set(body)}
   catch(e){
-    if(e?.code==='invalid_argument'){S.canWrite=false;render();toast('You have view-only access to this register.')}
+    if(e?.code==='invalid_argument'){const pr=window.APP_PROFILE;if(pr&&pr.role==='editor')toast('This contract is outside your access. Check the country, contract type and service families, or ask the administrator.');else{S.canWrite=false;render();toast('You have view-only access to this register.')}}
     else if(e?.code==='quota_exceeded')toast('Storage is full. Delete old contracts or files to make room.');
     else toast('Could not save: '+(e?.message||'please try again.'));
     throw e;

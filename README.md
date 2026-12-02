@@ -81,6 +81,8 @@ Os alertas são enviados todo dia às 7h42 (Brasília): para os administradores,
    - **Editor:** cadastra e edita contratos, registra reajustes, anexa PDFs, arquiva
    - **Viewer:** só consulta
 
+4. Ainda em **Users**, você pode limitar o que cada pessoa vê: **países**, **tipos de contrato** e **famílias de serviço**. Em cada grupo, não marcar nada significa ver tudo. A regra vale no banco de dados (arquivo `supabase/02-access-by-country-and-type.sql`, que precisa ter sido rodado uma vez no Supabase).
+
 Para tirar o acesso de alguém: Supabase → *Authentication* → *Users* → (⋯) → **Delete user**.
 
 > O envio de e-mails embutido do Supabase gratuito é limitado a poucos e-mails por hora. Se for convidar muita gente de uma vez, configure o Resend como SMTP do Supabase (*Authentication* → *Emails* → *SMTP Settings*; host `smtp.resend.com`, porta `465`, usuário `resend`, senha = chave do Resend).

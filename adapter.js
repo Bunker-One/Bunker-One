@@ -89,6 +89,7 @@
     const { data, error } = await sb.from('profiles').select('*').eq('id', session.user.id).maybeSingle();
     if (error || !data) return screen('noaccess', error ? error.message : 'No profile found for this login.');
     profile = data;
+    window.APP_PROFILE = data;
     wrap.remove();
     document.body.classList.remove('locked');
     userBar();
@@ -118,6 +119,19 @@
     if (ub) ub.onclick = usersDialog;
   }
 
+  const A_COUNTRIES = ['Brazil', 'Uruguay', 'Argentina', 'Colombia'];
+  const A_CATS = [['service', 'Services'], ['charter', 'Vessel charter'], ['lease', 'Lease & rental'], ['other', 'Other']];
+  const A_FAMS = [['fuel-transport', 'Fuel transport'], ['fuel-storage', 'Fuel storage'], ['bunkering', 'Ship bunkering (fuel pumping)'], ['environmental', 'Environmental support'], ['surveyor', 'Surveyor services'], ['terminal', 'Terminal services'], ['weather', 'Weather forecasting'], ['agency', 'Ship agency'], ['immigration', 'Immigration services'], ['maintenance', 'Maintenance services']];
+  const arr = v => (Array.isArray(v) ? v : []);
+  window.scopeSummary = (p, fams) => {
+    if (!p || p.role === 'admin') return '';
+    const fn = id => (fams || A_FAMS).find(f => (f.id || f[0]) === id)?.[1] || (fams || []).find(f => f.id === id)?.name || id;
+    const parts = [arr(p.countries).length ? arr(p.countries).join(', ') : 'all countries',
+      arr(p.categories).length ? arr(p.categories).map(k => (A_CATS.find(c => c[0] === k) || [k, k])[1]).join(', ') : 'all contract types'];
+    if (arr(p.services).length) parts.push('services: ' + arr(p.services).map(fn).join(', '));
+    return parts.join(' · ');
+  };
+
   async function usersDialog() {
     let d = document.getElementById('usersDlg');
     if (!d) { d = document.createElement('dialog'); d.id = 'usersDlg'; document.body.append(d); }
@@ -125,28 +139,53 @@
     d.showModal();
     const { data, error } = await sb.from('profiles').select('*').order('created_at');
     if (error) { d.innerHTML = `<p>${esc(error.message)}</p><div class="dbtn"><button class="btn" type="button" onclick="this.closest('dialog').close()">Close</button></div>`; return; }
-    const roles = [['admin', 'Administrator'], ['editor', 'Editor: adds and edits contracts'], ['viewer', 'Viewer: read only']];
+    const scoped = data.length && 'countries' in data[0];
+    let fams = A_FAMS.map(([id, name]) => ({ id, name }));
+    try { const { data: st } = await sb.from('settings').select('value').eq('key', 'families').maybeSingle(); if (Array.isArray(st?.value?.list) && st.value.list.length) fams = st.value.list; } catch (_) {}
+    const roles = [['admin', 'Administrator: everything'], ['editor', 'Editor: adds and edits contracts'], ['viewer', 'Viewer: read only']];
+    const box = (cls, val, label, list) => `<label class="uchk"><input type="checkbox" class="${cls}" value="${esc(val)}"${arr(list).includes(val) ? ' checked' : ''}> ${esc(label)}</label>`;
     d.innerHTML = `<h2>Users</h2>
-      <p class="hint" style="font-size:15px">To add someone, invite them by email in Supabase (Authentication, Users, Invite user). They appear here as Viewer once they accept; then choose their role.</p>
-      <div class="scroll"><table><thead><tr><th>Email</th><th>Name</th><th>Role</th></tr></thead><tbody>
-      ${data.map(p => `<tr data-id="${esc(p.id)}"><td>${esc(p.email)}</td><td><input class="u-name" value="${esc(p.full_name)}" maxlength="80" aria-label="Name"></td><td><select class="u-role" aria-label="Role">${roles.map(([k, l]) => `<option value="${k}"${p.role === k ? ' selected' : ''}>${l}</option>`).join('')}</select></td></tr>`).join('')}
-      </tbody></table></div><p id="uMsg" class="authmsg"></p>
+      <p class="hint" style="font-size:15px">To add someone, invite them by email in Supabase (Authentication, Users, Invite user). They appear here as Viewer once they accept. Then choose their role and what they may see. In each group, ticking nothing means everything.</p>
+      ${scoped ? '' : '<p class="authmsg bad">To limit people by country and contract type, first run the file <b>supabase/02-access-by-country-and-type.sql</b> in Supabase (SQL Editor). Until then, roles still work.</p>'}
+      <div id="uList">${data.map(p => `<div class="ucard" data-id="${esc(p.id)}">
+        <div class="uhead"><div class="uemail">${esc(p.email)}</div>
+          <label>Name<input class="u-name" value="${esc(p.full_name)}" maxlength="80"></label>
+          <label>Role<select class="u-role">${roles.map(([k, l]) => `<option value="${k}"${p.role === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>
+        ${scoped ? `<div class="uscope"${p.role === 'admin' ? ' hidden' : ''}>
+          <div class="ugrp"><div class="ulab">Countries</div>${A_COUNTRIES.map(c => box('u-c', c, c, p.countries)).join('')}</div>
+          <div class="ugrp"><div class="ulab">Contract types</div>${A_CATS.map(([k, l]) => box('u-t', k, l, p.categories)).join('')}</div>
+          <div class="ugrp"><div class="ulab">Service families <span class="hint">(service contracts)</span></div>${fams.map(f => box('u-s', f.id, f.name, p.services)).join('')}</div>
+          <div class="usum hint"></div></div>` : ''}
+      </div>`).join('')}</div>
+      <p id="uMsg" class="authmsg"></p>
       <div class="dbtn"><button class="btn" type="button" id="uClose">Close</button><button class="btn primary" type="button" id="uSave">Save changes</button></div>`;
+    const read = card => ({
+      full_name: card.querySelector('.u-name').value.trim(), role: card.querySelector('.u-role').value,
+      ...(scoped ? {
+        countries: [...card.querySelectorAll('.u-c:checked')].map(x => x.value),
+        categories: [...card.querySelectorAll('.u-t:checked')].map(x => x.value),
+        services: [...card.querySelectorAll('.u-s:checked')].map(x => x.value)
+      } : {})
+    });
+    const sum = card => { const s = card.querySelector('.usum'); if (!s) return; const v = read(card); s.textContent = v.role === 'admin' ? '' : 'Sees: ' + window.scopeSummary(v, fams); card.querySelector('.uscope').hidden = v.role === 'admin'; };
+    d.querySelectorAll('.ucard').forEach(card => { sum(card); card.addEventListener('change', () => sum(card)); });
     d.querySelector('#uClose').onclick = () => d.close();
     d.querySelector('#uSave').onclick = async () => {
       const m = d.querySelector('#uMsg');
       m.textContent = 'Saving…'; m.className = 'authmsg';
-      const rows = [...d.querySelectorAll('tbody tr')];
-      // promote first, demote last, so there is always an administrator
-      rows.sort((a, b) => (b.querySelector('.u-role').value === 'admin') - (a.querySelector('.u-role').value === 'admin'));
-      for (const r of rows) {
-        const id = r.dataset.id, orig = data.find(p => p.id === id);
-        const full_name = r.querySelector('.u-name').value.trim(), role = r.querySelector('.u-role').value;
-        if (orig.full_name === full_name && orig.role === role) continue;
-        const { error: e } = await sb.from('profiles').update({ full_name, role }).eq('id', id);
-        if (e) { m.textContent = /administrator/i.test(e.message) ? 'At least one administrator is required.' : e.message; m.className = 'authmsg bad'; return; }
+      const cards = [...d.querySelectorAll('.ucard')];
+      cards.sort((a, b) => (b.querySelector('.u-role').value === 'admin') - (a.querySelector('.u-role').value === 'admin'));
+      let n = 0;
+      for (const card of cards) {
+        const id = card.dataset.id, orig = data.find(p => p.id === id), v = read(card);
+        if (scoped) for (const k of ['countries', 'categories', 'services']) v[k] = v[k].length ? v[k] : null;
+        const same = Object.keys(v).every(k => JSON.stringify(orig[k] ?? null) === JSON.stringify(v[k] ?? null) || (k === 'full_name' && (orig[k] || '') === v[k]));
+        if (same) continue;
+        const { error: e } = await sb.from('profiles').update(v).eq('id', id);
+        if (e) { m.textContent = /administrator/i.test(e.message) ? 'At least one administrator is required.' : /column/i.test(e.message) ? 'Run supabase/02-access-by-country-and-type.sql in Supabase first.' : e.message; m.className = 'authmsg bad'; return; }
+        Object.assign(orig, v); n++;
       }
-      m.textContent = 'Saved. People see their new access the next time they open the page.';
+      m.textContent = n ? `Saved ${n} change${n === 1 ? '' : 's'}. People see their new access the next time they open the page.` : 'Nothing changed.';
     };
   }
 
