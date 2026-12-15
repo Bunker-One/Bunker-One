@@ -98,7 +98,7 @@ Na tela de login, **Forgot your password?** envia um link para criar uma nova.
 
 ## Cuidados importantes
 
-- **Supabase gratuito pausa projetos sem uso por 7 dias.** O alerta diário consulta o banco todo dia e mantém o projeto ativo. Se algum dia o site não carregar, entre no Supabase e clique em **Restore project**.
+- **Supabase gratuito pausa projetos sem uso por 7 dias.** A tarefa *Keep database active* (aba Actions) faz uma consulta simples todo dia às 8h17, com a chave pública, e mantém o projeto ativo sem precisar de nenhum segredo. Se o banco estiver pausado, essa tarefa falha e o GitHub avisa por e-mail; aí é só entrar no Supabase e clicar em **Restore project**.
 - **O GitHub desliga tarefas agendadas depois de 60 dias sem nenhuma alteração no repositório.** Ele avisa por e-mail antes; para religar, vá em *Actions* → *Contract deadline alerts* → **Enable workflow**.
 - **A chave service_role dá acesso total ao banco.** Ela fica só nos *Secrets* do GitHub, nunca em `config.js` nem em outro arquivo.
 

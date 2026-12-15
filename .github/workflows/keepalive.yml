@@ -1,0 +1,41 @@
+name: Keep database active
+
+# The free Supabase plan pauses a project after about 7 days without use.
+# Every day this makes one small read with the PUBLIC key from config.js,
+# so the project counts as in use. No secret is needed.
+# If the database is paused or unreachable, this run fails and GitHub
+# emails the repository owner.
+
+on:
+  schedule:
+    # Every day at 11:17 UTC = 08:17 in Sao Paulo
+    - cron: '17 11 * * *'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the public address and key from config.js
+        run: |
+          URL=$(grep -oE "supabaseUrl:[[:space:]]*'[^']+'" config.js | sed -E "s/.*'([^']+)'/\1/")
+          KEY=$(grep -oE "supabaseAnonKey:[[:space:]]*'[^']+'" config.js | sed -E "s/.*'([^']+)'/\1/")
+          URL=$(echo "$URL" | sed -E 's#^(https://[^/]+).*#\1#')
+          if [ -z "$URL" ] || [ -z "$KEY" ] || echo "$URL$KEY" | grep -q "YOUR-"; then echo "config.js is not filled in"; exit 1; fi
+          echo "SB_URL=$URL" >> "$GITHUB_ENV"
+          echo "::add-mask::$KEY"
+          echo "SB_KEY=$KEY" >> "$GITHUB_ENV"
+      - name: Small read from the database
+        run: |
+          for i in 1 2 3; do
+            CODE=$(curl -s -o /tmp/out -w '%{http_code}' -H "apikey: $SB_KEY" -H "Authorization: Bearer $SB_KEY" "$SB_URL/rest/v1/settings?select=key&limit=1")
+            echo "Attempt $i: HTTP $CODE"
+            if [ "$CODE" = "200" ]; then echo "Database is active."; exit 0; fi
+            sleep 20
+          done
+          echo "The database did not answer. It may be paused: open supabase.com/dashboard and click Restore project."
+          exit 1
