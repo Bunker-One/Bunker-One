@@ -174,6 +174,31 @@ input.bad,select.bad,textarea.bad{border:2px solid var(--red)!important;backgrou
 .usum{grid-column:1/-1;font-weight:600}
 #usersDlg{width:min(860px,calc(100vw - 24px))}
 @media(max-width:700px){.uhead,.uscope{grid-template-columns:minmax(0,1fr)}}
+.areas{padding-block:0;border-bottom:2px solid var(--ink)}
+.areas .wrap{display:flex;gap:28px;flex-wrap:wrap}
+.area{font:inherit;font-stretch:112%;font-weight:800;font-size:19px;background:none;border:0;color:var(--grey);padding:12px 0 10px;cursor:pointer;border-bottom:5px solid transparent;margin-bottom:-2px}
+.area[aria-selected=true]{color:var(--ink);border-color:var(--red)}
+.fltab{width:100%;border-collapse:separate;border-spacing:4px;font-size:14px;min-width:640px}
+.fltab th{border:0;padding:6px 6px 4px;color:var(--grey);font-size:13px;white-space:nowrap}
+.fltab td{border:0;padding:0;vertical-align:stretch}
+.fltab td.fv{padding:8px 10px 8px 0;min-width:13em;border-bottom:1px solid var(--line)}
+.fc .fcb{font:inherit;width:100%;min-height:52px;border:0;cursor:pointer;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;padding:6px 10px;text-align:left;color:var(--ink);background:var(--soft)}
+.fc.ok .fcb{background:color-mix(in srgb,#1f9d55 14%,var(--bg))}
+.fc.warn .fcb{background:color-mix(in srgb,#f2b705 30%,var(--bg))}
+.fc.bad .fcb{background:var(--red);color:#fff}
+.fc.miss .fcb{background:var(--bg);outline:2px dashed var(--red);outline-offset:-2px;color:var(--red);font-weight:700}
+.fc.noexp .fcb{background:var(--soft)}
+.fc.na span{display:flex;align-items:center;padding:0 10px;min-height:52px;color:var(--grey)}
+.fc .fcb:hover{filter:brightness(.95)}
+.lg{display:inline-block;width:12px;height:12px;margin:0 4px 0 10px;vertical-align:-1px}
+.lg.ok{background:color-mix(in srgb,#1f9d55 30%,var(--bg))}.lg.warn{background:#f2b705}.lg.bad{background:var(--red)}.lg.miss{outline:2px dashed var(--red);outline-offset:-2px}
+.vdoc h3{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.vb.ok{color:#1f7a45}.vb.warn{color:#9a6b00}.vb.bad,.vb.miss{color:var(--red)}.vb.na,.vb.noexp{color:var(--grey)}
+.vgrid{display:grid;grid-template-columns:minmax(0,14em) minmax(0,1fr);gap:16px 28px;margin-top:12px;align-items:start}
+@media(max-width:700px){.vgrid{grid-template-columns:minmax(0,1fr)}}
+.dtrow{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1.2fr) minmax(0,.7fr) auto;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.dthead{font-size:13px;font-weight:700;color:var(--grey);border:0}
+@media(max-width:600px){.dtrow{grid-template-columns:minmax(0,1fr)}.dthead{display:none}}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;font-weight:600;max-width:calc(100vw - 32px);z-index:9;display:none}
 .filelink{color:inherit;font-weight:600}
 @media(max-width:600px){.fgrid{grid-template-columns:minmax(0,1fr)}table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--grey);font-size:13px;text-align:left}.stack td:empty{display:none}.stack td.first{display:block;text-align:left}.stack td.first::before{content:none}.tt .d{font-size:34px}}
@@ -187,6 +212,7 @@ input.bad,select.bad,textarea.bad{border:2px solid var(--red)!important;backgrou
   <div><h1>Contract Register</h1><p class="sub" id="role" style="margin:0 0 4px;font-weight:600"></p><p class="sub" id="sub">Service contracts and vessel charters in one place, with every version and adjustment kept.</p></div>
   <div class="actions"><button class="btn" id="exportBtn" type="button">Export CSV</button><button class="btn primary" id="newBtn" type="button">New contract</button></div>
 </div></header>
+<nav class="band areas" id="areas" hidden><div class="wrap" role="tablist" aria-label="Area"><button type="button" class="area" data-area="contracts" role="tab">Contracts</button><button type="button" class="area" data-area="fleet" role="tab">Fleet documents</button></div></nav>
 <div class="band note" id="notice" hidden></div>
 <main>
   <div id="listView">
@@ -214,12 +240,14 @@ input.bad,select.bad,textarea.bad{border:2px solid var(--red)!important;backgrou
     </div></section>
   </div>
   <section class="band" id="detailView" hidden><div class="wrap" id="detail"></div></section>
+  <section class="band" id="fleetView" hidden><div class="wrap"><h2 style="margin-bottom:14px">Fleet documents</h2><div id="fleet"></div></div></section>
+  <section class="band" id="vesselView" hidden><div class="wrap" id="vessel"></div></section>
 </main>
 <dialog id="dlg"><form id="dlgForm" novalidate></form></dialog>
 <div id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=20"></script>
-<script src="adapter.js?v=20"></script>
+<script src="config.js?v=21"></script>
+<script src="adapter.js?v=21"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -304,6 +332,9 @@ function annual(c){const v=current(c).value||0;if(c.period==='day')return v*365;
 
 /* rendering */
 function render(){
+  renderAreaNav();
+  if(S.area==='fleet'&&fleetOK()){renderFleetArea();return}
+  S.area='contracts';$('#fleetView').hidden=true;$('#vesselView').hidden=true;$('#exportBtn').hidden=false;
   $('#newBtn').hidden=!S.canWrite;
   {const pr=window.APP_PROFILE,sc=!S.admin&&window.scopeSummary?window.scopeSummary(pr,S.fams):'';$('#role').textContent=!db?'':(S.admin?'You are the administrator':S.canWrite?'Editor access: you can add and edit contracts':'View-only access')+(sc?' · You see: '+sc:'')}
   if(S.open){const c=S.contracts.find(x=>x.id===S.open);if(c&&c.crew?.versions?.length&&S.canWrite&&db&&!migrating.has(c.id)){migrating.add(c.id);write(c.id,migrateLegacyCrew(c)).catch(()=>{})}if(c){$('#listView').hidden=true;$('#detailView').hidden=false;renderDetail(c);return}S.open=null}
@@ -383,8 +414,9 @@ function renderDeadlines(){
     if(c.category==='charter'&&normCT(c.charterType)==='Bareboat'&&c.nextDrydock&&c.nextDrydock>=TODAY&&c.nextDrydock<=lim)ev.push({d:c.nextDrydock,k:'Dry-docking due',c});
     (c.versions||[]).filter(v=>v.eff>TODAY&&v.eff<=lim).forEach(v=>ev.push({d:v.eff,k:v.type+' takes effect',c}));
   });
+  if(fleetOK())S.vessels.forEach(v=>fleetDeadlines(v).filter(x=>x.d<=lim).forEach(x=>ev.push({d:x.d,k:x.k,c:{id:'',title:v.name},vid:v.id})));
   ev.sort((a,b)=>a.d.localeCompare(b.d));
-  $('#deadlines').innerHTML=ev.length?ev.slice(0,9).map(e=>{const u=until(e.d),dt=new Date(ms(e.d));return`<li class="${u<=30?'hot':''}" data-open="${esc(e.c.id)}" tabindex="0"><div><div class="d">${dt.getUTCDate()}</div><div class="m">${dt.toLocaleDateString('en-GB',{month:'short',year:'numeric',timeZone:'UTC'})}</div></div><div><div class="k">${esc(e.k)}</div><div>${esc(e.c.title)}</div><div class="in">${u===0?'Today':u===1?'Tomorrow':'In '+u+' days'}</div></div></li>`}).join(''):'<li style="cursor:default;display:block" class="muted">Nothing due in the next 12 months.</li>';
+  $('#deadlines').innerHTML=ev.length?ev.slice(0,9).map(e=>{const u=until(e.d),dt=new Date(ms(e.d));return`<li class="${u<=30?'hot':''}" ${e.vid?`data-vessel="${esc(e.vid)}"`:`data-open="${esc(e.c.id)}"`} tabindex="0"><div><div class="d">${dt.getUTCDate()}</div><div class="m">${dt.toLocaleDateString('en-GB',{month:'short',year:'numeric',timeZone:'UTC'})}</div></div><div><div class="k">${esc(e.k)}</div><div>${esc(e.c.title)}</div><div class="in">${u===0?'Today':u===1?'Tomorrow':'In '+u+' days'}</div></div></li>`}).join(''):'<li style="cursor:default;display:block" class="muted">Nothing due in the next 12 months.</li>';
 }
 function renderDetail(c){
   const st=status(c),cu=current(c),v=withChange(c),first=v[0],nd=noticeDate(c);
@@ -416,6 +448,7 @@ function renderDetail(c){
     <div><dt>Email alerts</dt><dd>${(()=>{const a=deadlines(c).filter(x=>x.m);return a.length?a.map(x=>`<span class="${x.m<=30?'st-Expiring':''}">${x.m}-day alert: ${esc(x.k.toLowerCase())}</span>`).join('<br>'):(c.archived?'Off while archived':'90, 60, 30 and 15 days before each deadline')})()}</dd></div>
   </dl>
   ${c.category==='charter'?`<h3 style="margin-top:28px;border-bottom:2px solid var(--ink);padding-bottom:8px">Vessel and charter${c.charterType?` <span class="ctb" style="font-size:16px;padding:2px 10px;margin-left:8px">${esc(CT[normCT(c.charterType)].label)}</span>`:''}</h3>${c.charterType?`<p class="muted" style="margin:8px 0 0">${esc(CT[normCT(c.charterType)].long)}. ${esc(CT[normCT(c.charterType)].hint)}</p>`:''}<dl class="facts" style="margin-top:8px">${[...CHF,...(CT[normCT(c.charterType)]?.fields||[])].map(([k,l])=>`<div><dt>${l}</dt><dd>${k==='dwt'&&c.dwt?Number(c.dwt).toLocaleString('en-US')+' t':(k==='nextDrydock'&&c[k]?fdate(c[k]):k==='purchasePrice'&&c[k]?money(Number(c[k]),c.currency,0):k==='commission'&&c[k]?esc(c[k])+'%':esc(c[k]||'—'))}${k==='imo'&&/^\d{7}$/.test(String(c.imo||''))&&!validImo(String(c.imo))?' <span class="st-Expiring small">check digit invalid</span>':''}</dd></div>`).join('')}</dl>`:''}
+  ${c.category==='charter'&&fleetOK()?(()=>{const fv=S.vessels.find(x=>x.contractId===c.id);return fv?`<p><button class="link" type="button" data-vessel="${esc(fv.id)}">Fleet documents of ${esc(fv.name)} →</button></p>`:''})():''}
   ${c.notes?`<p style="max-width:70ch">${esc(c.notes)}</p>`:''}
   ${isSvc(c)?linesSection(c,cu):''}
   ${docsSection(c)}
@@ -672,9 +705,9 @@ const DOCKINDS=['Contract','Amendment','Delivery certificate','Redelivery certif
 const MAXDOCS=3;
 const filesOf=x=>Array.isArray(x?.files)?x.files:(x?.file?[{...x.file,kind:x.file.kind||''}]:[]);
 const docLink=f=>f.url?`<a class="filelink" href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.name||'Open file')}</a>`:`<a class="filelink" href="#" data-doc="${esc(f.id)}">${esc(f.name||'Open file')}</a> <a href="#" class="small" style="color:var(--grey);white-space:nowrap" data-doc="${esc(f.id)}" data-dl="1">Download</a>`;
-function docsHtml(existing,defKind){const ex=existing.map((f,i)=>`<div class="docrow" data-i="${i}"><select class="dk" aria-label="Document type">${opt(DOCKINDS,f.kind||'Other')}</select><span class="dn">${esc(f.name||'Attached file')}</span><label class="check dck"><input type="checkbox" class="drm"> Remove</label></div>`).join('');
+function docsHtml(existing,defKind,kinds=DOCKINDS){const ex=existing.map((f,i)=>`<div class="docrow" data-i="${i}"><select class="dk" aria-label="Document type">${opt(kinds,f.kind||'Other')}</select><span class="dn">${esc(f.name||'Attached file')}</span><label class="check dck"><input type="checkbox" class="drm"> Remove</label></div>`).join('');
   const free=assets?Math.max(0,MAXDOCS-existing.length):0;
-  const nw=Array.from({length:free},(_,i)=>`<div class="docrow"><select class="dk" aria-label="Document type">${opt(DOCKINDS,i===0&&!existing.length?defKind:'Other')}</select><input type="file" class="df" accept=".pdf,image/*" aria-label="File"></div>`).join('');
+  const nw=Array.from({length:free},(_,i)=>`<div class="docrow"><select class="dk" aria-label="Document type">${opt(kinds,i===0&&!existing.length?defKind:'Other')}</select><input type="file" class="df" accept=".pdf,image/*" aria-label="File"></div>`).join('');
   return`<fieldset class="full chf" id="docBox"><legend>Documents</legend><p class="hint" style="margin:0 0 8px">Up to ${MAXDOCS} files for this version (PDF or image, 20 MB each), e.g. the contract, the delivery certificate and the inspection report.</p>${ex}${nw}${!assets&&!existing.length?'<p class="hint">You can’t attach files with your access level.</p>':''}</fieldset>`}
 async function readDocs(existing){const keep=[],notes=[];
   form.querySelectorAll('#docBox .docrow[data-i]').forEach(r=>{const f=existing[+r.dataset.i],k=r.querySelector('.dk').value;if(r.querySelector('.drm').checked){notes.push(`document removed (${f.name||'file'})`);return}if((f.kind||'')!==k)notes.push(`${f.name||'file'}: type ${f.kind||'none'} → ${k}`);keep.push({...f,kind:k})});
@@ -768,6 +801,186 @@ async function write(id,body){
 }
 
 /* events */
+/* ---------- fleet: vessels, barges, tugs and their documents ---------- */
+const VKINDS=['Ship','Barge','Tug'];
+const OWN=[['Owned','Owned'],['Chartered','Chartered']];
+const APPLIES=[['all','All vessels'],['chartered','Chartered vessels only'],['owned','Owned vessels only']];
+const DEF_DT=[{id:'sire',name:'SIRE inspection',applies:'all',months:6,sire:true,issuer:'OCIMF / oil major'},{id:'caa',name:'CAA',applies:'chartered',months:12,issuer:'ANTAQ'},{id:'ajb',name:'AJB',applies:'chartered',months:'',issuer:'Brazilian Navy'},{id:'cts',name:'CTS',applies:'chartered',months:'',issuer:'Brazilian Navy'}];
+const FDOCKINDS=['Certificate','Inspection report','Letter','Other'];
+S.vessels=[];S.dtypes=DEF_DT;S.area='contracts';S.openVessel=null;S.fq='';S.fkind='all';S.fleetErr='';S.fleetLoaded=false;
+const fleetOK=()=>{const p=window.APP_PROFILE;return !p||p.role==='admin'||p.fleet!==false};
+const dtName=id=>S.dtypes.find(t=>t.id===id)?.name||id;
+const applies=(t,v)=>t.applies==='all'||!t.applies||(t.applies==='chartered'&&v.ownership==='Chartered')||(t.applies==='owned'&&v.ownership!=='Chartered');
+const recsOf=(v,type)=>[...(v.docs||[])].filter(r=>r.type===type).sort((a,b)=>(a.issued||'').localeCompare(b.issued||'')||(a.at||'').localeCompare(b.at||''));
+const curRec=(v,type)=>recsOf(v,type).pop()||null;
+function docState(v,t){if(!applies(t,v)&&!recsOf(v,t.id).length)return{st:'na'};const r=curRec(v,t.id);if(!r)return{st:'miss'};if(!r.expires)return{st:'noexp',r};const u=until(r.expires);return{st:u<0?'bad':u<=90?'warn':'ok',r,u}}
+const ST_LABEL={ok:'Valid',warn:'Expiring',bad:'Expired',miss:'Missing',noexp:'No expiry',na:'Not required'};
+function fleetDeadlines(v){return S.dtypes.flatMap(t=>{if(!applies(t,v))return[];const r=curRec(v,t.id);if(!r?.expires||r.expires<TODAY)return[];const u=until(r.expires);return[{d:r.expires,u,k:`${t.name} expires`,t,v,m:MILES.filter(m=>u<=m).pop()}]})}
+async function writeV(id,body){
+  if(!db)throw new Error('no db');
+  if(S.busy){toast('Still saving the last change, try again in a moment.');throw new Error('busy')}
+  S.busy=true;body.updatedAt=new Date().toISOString();
+  try{await db.collection('vessels').doc(id).set(body)}
+  catch(e){toast(e?.code==='invalid_argument'?'You can’t change the fleet with your access.':'Could not save: '+(e?.message||'please try again.'));throw e}
+  finally{S.busy=false}
+}
+function renderAreaNav(){const nav=$('#areas');if(!nav)return;nav.hidden=!fleetOK();nav.querySelectorAll('[data-area]').forEach(b=>b.setAttribute('aria-selected',b.dataset.area===S.area))}
+function renderFleetArea(){
+  $('#listView').hidden=true;$('#detailView').hidden=true;$('#newBtn').hidden=true;$('#exportBtn').hidden=true;
+  const v=S.openVessel&&S.vessels.find(x=>x.id===S.openVessel);
+  if(S.openVessel&&!v)S.openVessel=null;
+  $('#fleetView').hidden=!!v;$('#vesselView').hidden=!v;
+  if(v)return renderVessel(v);
+  const box=$('#fleet');
+  if(S.fleetErr){box.innerHTML=`<p class="empty">${S.fleetErr}</p>`;return}
+  const q=S.fq.trim().toLowerCase();
+  const list=S.vessels.filter(x=>(S.fkind==='all'||x.kind===S.fkind)&&(!q||[x.name,x.imo,x.flag,x.kind,x.ownership].join(' ').toLowerCase().includes(q))).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+  let bad=0,warn=0,miss=0;S.vessels.forEach(x=>S.dtypes.forEach(t=>{const s=docState(x,t).st;if(s==='bad')bad++;else if(s==='warn')warn++;else if(s==='miss')miss++}));
+  const cell=(x,t)=>{const s=docState(x,t);if(s.st==='na')return`<td class="fc na"><span>—</span></td>`;
+    return`<td class="fc ${s.st}"><button type="button" class="fcb" data-vessel="${esc(x.id)}">${s.st==='miss'?'Missing':s.st==='noexp'?'No expiry':`<b class="nw">${fdate(s.r.expires)}</b><span class="small">${s.u<0?Math.abs(s.u)+' days ago':s.u===0?'today':s.u+' days'}</span>`}</button></td>`};
+  const kinds=['all',...VKINDS];
+  box.innerHTML=`<div class="kpis" style="border-top:2px solid var(--ink)">
+    <div class="kpi"><div class="num">${S.vessels.length}</div><div class="lab">Vessels in the fleet</div><div class="det">${VKINDS.map(k=>`${S.vessels.filter(x=>x.kind===k).length} ${k.toLowerCase()}${S.vessels.filter(x=>x.kind===k).length===1?'':'s'}`).join(' · ')}</div></div>
+    <div class="kpi ${bad?'alert':''}"><div class="num">${bad}</div><div class="lab">Expired documents</div><div class="det">Renew now</div></div>
+    <div class="kpi ${warn?'alert':''}"><div class="num">${warn}</div><div class="lab">Expiring within 90 days</div><div class="det">Plan the renewal</div></div>
+    <div class="kpi ${miss?'alert':''}"><div class="num">${miss}</div><div class="lab">Missing documents</div><div class="det">Required but not recorded</div></div></div>
+  <div class="filters" style="margin-top:18px">${kinds.map(k=>`<button type="button" class="chip" data-fkind="${k}" aria-pressed="${S.fkind===k}">${k==='all'?'All':k+'s'}<span>${k==='all'?S.vessels.length:S.vessels.filter(x=>x.kind===k).length}</span></button>`).join('')}</div>
+  <div class="tools"><input type="search" id="fq" placeholder="Search vessel, IMO or flag" aria-label="Search the fleet" value="${esc(S.fq)}">
+  ${S.canWrite?'<button class="btn primary" type="button" data-fact="newVessel">Add vessel</button>':''}${S.admin?'<button class="btn small" type="button" data-fact="dtypes">Document types</button>':''}<button class="btn small" type="button" data-fact="fcsv">Export CSV</button></div>
+  ${!S.fleetLoaded?'<p class="empty">Loading the fleet…</p>':!S.vessels.length?`<p class="empty">No vessels yet.${S.canWrite?' Use “Add vessel” to register the first one.':''}</p>`:!list.length?'<p class="empty">No vessels match.</p>':
+  `<div class="scroll"><table class="fltab"><thead><tr><th>Vessel</th>${S.dtypes.map(t=>`<th>${esc(t.name)}</th>`).join('')}</tr></thead><tbody>
+  ${list.map(x=>`<tr><td class="fv"><button class="link" type="button" data-vessel="${esc(x.id)}">${esc(x.name)}</button><div class="muted small">${esc([x.kind,x.flag,x.ownership].filter(Boolean).join(' · '))}</div></td>${S.dtypes.map(t=>cell(x,t)).join('')}</tr>`).join('')}
+  </tbody></table></div>
+  <p class="small muted" style="margin-top:10px"><span class="lg ok"></span> Valid <span class="lg warn"></span> Expiring within 90 days <span class="lg bad"></span> Expired <span class="lg miss"></span> Missing · “—” not required for that vessel</p>`}`;
+  const fq=$('#fq');if(fq)fq.addEventListener('input',e=>{S.fq=e.target.value;const pos=e.target.selectionStart;renderFleetArea();const n=$('#fq');n.focus();n.setSelectionRange(pos,pos)});
+}
+function renderVessel(v){
+  const w=S.canWrite,ct=v.contractId&&S.contracts.find(c=>c.id===v.contractId);
+  const types=S.dtypes.filter(t=>applies(t,v)||recsOf(v,t.id).length);
+  const sec=t=>{const s=docState(v,t),r=s.r,hist=recsOf(v,t.id).slice(0,-1).reverse();
+    return`<div class="sec vdoc ${s.st}"><h3>${esc(t.name)} <span class="badge vb ${s.st}">${ST_LABEL[s.st]}</span>${w?`<span style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">${r?`<button class="btn small" type="button" data-fact="editDoc" data-type="${esc(t.id)}" data-rid="${esc(r.id)}">Edit</button>`:''}<button class="btn small ${r?'':'primary'}" type="button" data-fact="newDoc" data-type="${esc(t.id)}">${r?(t.sire?'New inspection':'Renew'):(t.sire?'Add inspection':'Add document')}</button></span>`:''}</h3>
+    ${r?`<div class="vgrid"><div><div class="muted small" style="font-weight:600">${t.sire?'Valid until':'Expires'}</div><div class="num" style="font-size:clamp(26px,3vw,36px);white-space:nowrap">${r.expires?fdate(r.expires):'No expiry'}</div>${r.expires?`<div class="${s.st==='bad'||s.st==='warn'?'st-Expiring':'muted'}" style="font-weight:600">${s.u<0?`Expired ${Math.abs(s.u)} days ago`:s.u===0?'Expires today':`${s.u} days left`}</div>`:''}</div>
+      <dl class="facts" style="margin:0">${t.sire?`<div><dt>Inspection date</dt><dd>${fdate(r.issued)}</dd></div><div><dt>Inspected by</dt><dd>${esc(r.sire?.company||'—')}</dd></div><div><dt>Port</dt><dd>${esc(r.sire?.port||'—')}</dd></div><div><dt>Observations</dt><dd>${r.sire?.obs!==''&&r.sire?.obs!=null?`${r.sire.obs} total${r.sire.obsOpen!==''&&r.sire.obsOpen!=null?`, <span class="${Number(r.sire.obsOpen)>0?'st-Expiring':''}">${r.sire.obsOpen} open</span>`:''}`:'—'}</dd></div><div><dt>Report no.</dt><dd>${esc(r.number||'—')}</dd></div>`:`<div><dt>Number</dt><dd>${esc(r.number||'—')}</dd></div><div><dt>Issued by</dt><dd>${esc(r.issuer||'—')}</dd></div><div><dt>Issued</dt><dd>${fdate(r.issued)}</dd></div>`}
+      <div style="grid-column:1/-1"><dt>Documents</dt><dd>${filesOf(r).length?filesOf(r).map(f=>`<div>${docLink(f)}</div>`).join(''):'<span class="muted">None attached</span>'}</dd></div>${r.notes?`<div style="grid-column:1/-1"><dt>Notes</dt><dd style="font-weight:400">${esc(r.notes)}</dd></div>`:''}</dl></div>`:`<p class="muted">${applies(t,v)?'Not recorded yet.':'Not required for this vessel.'}</p>`}
+    ${hist.length?`<details style="margin-top:10px"><summary class="small" style="font-weight:600">${hist.length} earlier record${hist.length===1?'':'s'}</summary><div class="scroll"><table class="stack"><thead><tr><th>${t.sire?'Inspection':'Issued'}</th><th>Expires</th><th>${t.sire?'Inspected by':'Number'}</th><th>Documents</th><th></th></tr></thead><tbody>${hist.map(h=>`<tr><td class="first nw">${fdate(h.issued)}</td><td class="nw">${h.expires?fdate(h.expires):'—'}</td><td>${esc(t.sire?(h.sire?.company||'—'):(h.number||'—'))}</td><td>${filesOf(h).map(f=>`<div>${docLink(f)}</div>`).join('')||'—'}</td><td>${w?`<button class="btn small" type="button" data-fact="editDoc" data-type="${esc(t.id)}" data-rid="${esc(h.id)}">Edit</button>`:''}</td></tr>`).join('')}</tbody></table></div></details>`:''}</div>`};
+  $('#vessel').innerHTML=`<button class="link back" type="button" data-fact="backFleet">← Fleet</button>
+  <div class="head"><div><h1>${esc(v.name)}</h1><p class="sub">${esc([v.kind,v.flag,v.ownership].filter(Boolean).join(' · '))}</p></div>
+  ${w?`<div class="actions"><button class="btn" type="button" data-fact="editVessel">Edit vessel</button>${S.admin?'<button class="btn danger" type="button" data-fact="delVessel">Delete</button>':''}</div>`:''}</div>
+  <dl class="facts" style="border-top:2px solid var(--ink);padding-top:6px">
+    <div><dt>Type</dt><dd>${esc(v.kind||'—')}</dd></div><div><dt>IMO / registration</dt><dd>${esc(v.imo||'—')}</dd></div><div><dt>Flag</dt><dd>${esc(v.flag||'—')}</dd></div>
+    <div><dt>Ownership</dt><dd>${esc(v.ownership||'—')}</dd></div><div><dt>Country of operation</dt><dd>${esc(v.country||'—')}</dd></div>
+    <div><dt>Charter contract</dt><dd>${ct?`<button class="link" type="button" data-fact="openContract" data-id="${esc(ct.id)}">${esc(ct.title)}</button>`:'—'}</dd></div></dl>
+  ${v.notes?`<p style="max-width:70ch">${esc(v.notes)}</p>`:''}
+  ${types.map(sec).join('')}
+  ${(v.log||[]).length?`<div class="sec"><h3>Change log</h3><ul class="log">${[...v.log].reverse().map(l=>`<li><b class="nw">${fdate(l.at.slice(0,10))}</b> <span class="muted">${esc(uname(l.by))}</span><div>${esc(l.text)}</div></li>`).join('')}</ul></div>`:''}`;
+}
+function vesselDlg(v){
+  const isNew=!v,d=v||{kind:'Ship',ownership:'Chartered',country:'Brazil'};
+  const charters=S.contracts.filter(c=>c.category==='charter').sort((a,b)=>(a.title||'').localeCompare(b.title||''));
+  openDlg(`<h2>${isNew?'Add vessel':'Edit vessel'}</h2><div class="fgrid">
+  <label class="full">Vessel name *<input id="w-name" value="${esc(d.name||'')}" maxlength="80" placeholder="e.g. MT China Spirit"></label>
+  <label>Type<select id="w-kind">${opt(VKINDS,d.kind)}</select></label>
+  <label>Ownership<select id="w-own">${opt(OWN,d.ownership)}</select></label>
+  <label>IMO / registration no.<input id="w-imo" value="${esc(d.imo||'')}" maxlength="20"></label>
+  <label>Flag<input id="w-flag" value="${esc(d.flag||'')}" maxlength="60"></label>
+  <label>Country of operation<select id="w-country"><option value="">—</option>${opt(COUNTRIES,d.country||'')}</select></label>
+  <label>Charter contract <span class="hint">optional</span><select id="w-ct"><option value="">—</option>${charters.map(c=>`<option value="${esc(c.id)}"${c.id===d.contractId?' selected':''}>${esc(c.title)}</option>`).join('')}</select></label>
+  <label class="full">Notes<textarea id="w-notes" rows="2" maxlength="2000">${esc(d.notes||'')}</textarea></label></div>
+  <div class="dbtn"><button type="button" class="btn" data-act="close">Cancel</button><button type="submit" class="btn primary">${isNew?'Add vessel':'Save changes'}</button></div>`,async()=>{
+    const f={name:val('w-name'),kind:val('w-kind'),ownership:val('w-own'),imo:val('w-imo'),flag:val('w-flag'),country:val('w-country'),contractId:val('w-ct'),notes:val('w-notes')};
+    if(!f.name)return formErr('One field needs attention: vessel name.',[['w-name','Fill in the vessel name']]);
+    if(S.vessels.some(x=>x.id!==v?.id&&(x.name||'').trim().toLowerCase()===f.name.toLowerCase()))return formErr('There is already a vessel with this name in the fleet.',[['w-name','Use a different name']]);
+    const now=new Date().toISOString();
+    if(isNew){const ref=db.collection('vessels').doc();await writeV(ref.id,{...f,docs:[],log:[],createdAt:now,createdBy:uid});S.openVessel=ref.id;dlg.close();toast('Vessel added.');return}
+    const L={name:'Name',kind:'Type',ownership:'Ownership',imo:'IMO',flag:'Flag',country:'Country',contractId:'Charter contract',notes:'Notes'};
+    const ch=Object.keys(L).filter(k=>String(v[k]??'')!==String(f[k]??'')).map(k=>k==='notes'?'notes updated':k==='contractId'?'charter contract changed':`${L[k]}: ${v[k]||'none'} → ${f[k]||'none'}`);
+    if(!ch.length){dlg.close();return}
+    const b=clone(v);Object.assign(b,f);b.log=[...(v.log||[]),{at:now,by:uid,text:ch.join('; ')}];await writeV(v.id,b);dlg.close();toast('Vessel saved.');
+  });
+  // suggestions from the fleet and from charter contracts
+  for(const [id,keyV,keyC] of [['w-name','name','vesselName'],['w-flag','flag','flag']]){const el=form.querySelector('#'+id);const L=[...new Set([...S.vessels.map(x=>x[keyV]),...S.contracts.map(c=>c[keyC])].filter(Boolean))].sort();if(!L.length)continue;const dl=document.createElement('datalist');dl.id='dl-'+id;dl.innerHTML=L.map(x=>`<option value="${esc(x)}"></option>`).join('');form.append(dl);el.setAttribute('list',dl.id);el.setAttribute('autocomplete','off')}
+  if(isNew)form.querySelector('#w-name').addEventListener('change',e=>{const c=S.contracts.find(c=>(c.vesselName||'').trim().toLowerCase()===e.target.value.trim().toLowerCase());if(!c)return;const set=(id,x)=>{const el=form.querySelector('#'+id);if(el&&!el.value&&x)el.value=x};set('w-imo',c.imo);set('w-flag',c.flag);if(c.country)form.querySelector('#w-country').value=c.country;form.querySelector('#w-own').value='Chartered';form.querySelector('#w-ct').value=c.id;formMsg('Filled in from the charter contract of this vessel. Check before saving.',false)});
+}
+function docDlg(v,typeId,rid){
+  const t=S.dtypes.find(x=>x.id===typeId)||{id:typeId,name:typeId};
+  const rec=rid?(v.docs||[]).find(r=>r.id===rid):null,isNew=!rec,last=curRec(v,t.id);
+  const d=rec||{issuer:last?.issuer||t.issuer||'',sire:{company:'',port:'',obs:'',obsOpen:''}};
+  const ex=filesOf(rec||{});
+  openDlg(`<h2>${isNew?(t.sire?'New SIRE inspection':(last?'Renew ':'Add ')+esc(t.name)):'Edit '+esc(t.name)}</h2><p class="hint" style="font-size:15px">${esc(v.name)}.${isNew&&last?' The current record stays in the history.':''}${t.months?` Validity: ${t.months} months${t.sire?' from the inspection date':' from the issue date'} (you can change the date).`:''}</p>
+  <div class="fgrid">
+  ${t.sire?`<label>Inspection date *<input type="date" id="r-iss" value="${esc(d.issued||'')}"></label>
+  <label>Valid until *<input type="date" id="r-exp" value="${esc(d.expires||'')}"></label>
+  <label>Inspected by <span class="hint">company / oil major</span><input id="r-comp" value="${esc(d.sire?.company||'')}" maxlength="80"></label>
+  <label>Port<input id="r-port" value="${esc(d.sire?.port||'')}" maxlength="80"></label>
+  <label>Observations (total)<input type="number" min="0" step="1" id="r-obs" value="${esc(d.sire?.obs??'')}"></label>
+  <label>Observations still open<input type="number" min="0" step="1" id="r-open" value="${esc(d.sire?.obsOpen??'')}"></label>
+  <label class="full">Report number<input id="r-num" value="${esc(d.number||'')}" maxlength="60"></label>`
+  :`<label>Number<input id="r-num" value="${esc(d.number||'')}" maxlength="60"></label>
+  <label>Issued by<input id="r-issuer" value="${esc(d.issuer||'')}" maxlength="80"></label>
+  <label>Issue date *<input type="date" id="r-iss" value="${esc(d.issued||'')}"></label>
+  <label>Expiry date <span class="hint">leave empty if it has none</span><input type="date" id="r-exp" value="${esc(d.expires||'')}"></label>`}
+  <label class="full">Notes<textarea id="r-notes" rows="2" maxlength="2000">${esc(d.notes||'')}</textarea></label>
+  ${docsHtml(ex,t.sire?'Inspection report':'Certificate',FDOCKINDS)}
+  </div>
+  <div class="dbtn">${!isNew&&S.admin?`<button type="button" class="btn danger" data-fact="delDoc" data-rid="${esc(rec.id)}" style="margin-right:auto">Delete record</button>`:''}<button type="button" class="btn" data-act="close">Cancel</button><button type="submit" class="btn primary">${isNew?'Save':'Save correction'}</button></div>`,async()=>{
+    const r={...(rec||{}),id:rec?.id||lid(),type:t.id,number:val('r-num'),issuer:t.sire?(d.issuer||t.issuer||''):val('r-issuer'),issued:val('r-iss'),expires:val('r-exp'),notes:val('r-notes')};
+    if(t.sire)r.sire={company:val('r-comp'),port:val('r-port'),obs:val('r-obs')===''?'':Number(val('r-obs')),obsOpen:val('r-open')===''?'':Number(val('r-open'))};
+    const P=[];if(!r.issued)P.push(['r-iss',t.sire?'Fill in the inspection date':'Fill in the issue date']);if(t.sire&&!r.expires)P.push(['r-exp','Fill in the validity date']);if(r.expires&&r.issued&&r.expires<r.issued)P.push(['r-exp','The expiry is before the issue date']);
+    if(t.sire&&r.sire.obsOpen!==''&&r.sire.obs!==''&&r.sire.obsOpen>r.sire.obs)P.push(['r-open','More open than total observations']);
+    if(P.length)return formErr(`${P.length===1?'One field needs attention':P.length+' fields need attention'}:<ul style="margin:6px 0 0;padding-left:20px;font-weight:500">${P.map(x=>`<li>${x[1]}</li>`).join('')}</ul>`,P);
+    const dr=await readDocs(ex);if(dr===false)return;r.files=dr.files;delete r.file;
+    const now=new Date().toISOString(),b=clone(v);
+    if(isNew){r.at=now;r.by=uid;b.docs=[...(v.docs||[]),r];b.log=[...(v.log||[]),{at:now,by:uid,text:`${t.name} ${last?(t.sire?'new inspection':'renewed'):'added'}: ${t.sire?'inspected '+fdate(r.issued)+', ':''}${r.expires?'valid until '+fdate(r.expires):'no expiry'}${r.number?' (no. '+r.number+')':''}`}]}
+    else{r.editedAt=now;r.editedBy=uid;b.docs=(v.docs||[]).map(x=>x.id===rec.id?r:x);const ch=[];if(rec.issued!==r.issued)ch.push(`${t.sire?'inspection':'issue'} date ${fdate(rec.issued)} → ${fdate(r.issued)}`);if((rec.expires||'')!==(r.expires||''))ch.push(`expiry ${rec.expires?fdate(rec.expires):'none'} → ${r.expires?fdate(r.expires):'none'}`);if((rec.number||'')!==(r.number||''))ch.push(`number ${rec.number||'none'} → ${r.number||'none'}`);ch.push(...dr.notes);b.log=[...(v.log||[]),{at:now,by:uid,text:`${t.name} corrected${ch.length?': '+ch.join('; '):''}`}]}
+    await writeV(v.id,b);dlg.close();toast(`${t.name} saved.`);
+  });
+  if(t.months){const iss=form.querySelector('#r-iss'),exp=form.querySelector('#r-exp');let touched=!!d.expires;exp.addEventListener('input',()=>{touched=true});iss.addEventListener('change',()=>{if(!touched&&iss.value)exp.value=addMonths(iss.value,Number(t.months))});iss.addEventListener('input',()=>{if(!touched&&iss.value)exp.value=addMonths(iss.value,Number(t.months))})}
+}
+function dtypesDlg(){
+  const used=id=>S.vessels.some(v=>(v.docs||[]).some(r=>r.type===id));
+  const row=t=>`<div class="dtrow" data-id="${esc(t.id)}"><input class="dt-name" value="${esc(t.name)}" maxlength="40" aria-label="Name"><select class="dt-app" aria-label="Applies to">${opt(APPLIES,t.applies||'all')}</select><input class="dt-m" type="number" min="0" step="1" value="${esc(t.months??'')}" placeholder="months" aria-label="Validity in months">${t.sire||used(t.id)?'<span></span>':'<button type="button" class="btn small" data-fact="rmDt">Remove</button>'}</div>`;
+  openDlg(`<h2>Document types</h2><p class="hint" style="font-size:15px">Each type becomes a column of the fleet table. “Applies to” decides which vessels must have it; the validity in months pre-fills the expiry date (leave empty if it varies). A type already recorded on a vessel can’t be removed.</p>
+  <div class="dtrow dthead"><span>Name</span><span>Applies to</span><span>Validity (months)</span><span></span></div>
+  <div id="dtList">${S.dtypes.map(row).join('')}</div>
+  <div class="dtrow" style="border:0"><input id="dtNew" placeholder="Add a type, e.g. Class certificate" maxlength="40"><span></span><span></span><span></span></div>
+  <div class="dbtn"><button type="button" class="btn" data-act="close">Cancel</button><button type="submit" class="btn primary">Save types</button></div>`,async()=>{
+    const old=Object.fromEntries(S.dtypes.map(t=>[t.id,t]));
+    const list=[...form.querySelectorAll('#dtList .dtrow')].map(r=>({...old[r.dataset.id],id:r.dataset.id,name:r.querySelector('.dt-name').value.trim(),applies:r.querySelector('.dt-app').value,months:r.querySelector('.dt-m').value===''?'':Number(r.querySelector('.dt-m').value)})).filter(t=>t.name);
+    const nn=val('dtNew');if(nn)list.push({id:(nn.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,24)||'doc')+'-'+Math.random().toString(36).slice(2,6),name:nn,applies:'all',months:''});
+    for(const t of S.dtypes)if(!list.some(x=>x.id===t.id)&&used(t.id))list.push(t);
+    const names=list.map(t=>t.name.toLowerCase());if(new Set(names).size!==names.length)return formErr('Two types have the same name.');
+    try{await db.doc('settings/doctypes').set({list,updatedAt:new Date().toISOString(),by:uid})}catch(e){return formErr(e?.code==='invalid_argument'?'Only the administrator can change document types.':'Could not save: '+(e?.message||'try again.'))}
+    S.dtypes=list;dlg.close();render();toast('Document types saved.');
+  });
+}
+async function fleetCsv(){
+  const q=v=>{const s=String(v??'');return/[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+  const rows=[['Vessel','Type','IMO','Flag','Ownership','Country','Document','Status','Number','Issued by','Issued / inspected','Expires','Days left','SIRE inspected by','SIRE port','SIRE observations','SIRE open observations','Files','Record']];
+  S.vessels.forEach(v=>S.dtypes.forEach(t=>{const s=docState(v,t);const recs=recsOf(v,t.id);if(!recs.length){if(s.st!=='na')rows.push([v.name,v.kind,v.imo,v.flag,v.ownership,v.country,t.name,ST_LABEL[s.st],'','','','','','','','','','','']);return}
+    recs.forEach((r,i)=>rows.push([v.name,v.kind,v.imo,v.flag,v.ownership,v.country,t.name,i===recs.length-1?ST_LABEL[s.st]:'Superseded',r.number,r.issuer,r.issued,r.expires,r.expires?until(r.expires):'',r.sire?.company||'',r.sire?.port||'',r.sire?.obs??'',r.sire?.obsOpen??'',filesOf(r).map(f=>f.name).join('; '),i===recs.length-1?'Current':'History']))}));
+  const csv='﻿'+rows.map(r=>r.map(q).join(',')).join('\r\n'),name=`fleet-documents-${TODAY}.csv`;
+  if(downloads){try{await downloads.save({filename:name,data:csv});return}catch(e){if(e?.code==='declined')return}}
+  try{await navigator.clipboard.writeText(csv);toast('CSV copied to the clipboard.')}catch(_){toast('Export is not available in this view.')}
+}
+document.addEventListener('click',async e=>{
+  const t=e.target.closest('[data-area],[data-vessel],[data-fact],[data-fkind]');if(!t)return;
+  if(t.dataset.area){S.area=t.dataset.area;S.openVessel=null;render();window.scrollTo(0,0);return}
+  if(t.dataset.vessel){S.area='fleet';S.openVessel=t.dataset.vessel;render();window.scrollTo(0,0);return}
+  if(t.dataset.fkind){S.fkind=t.dataset.fkind;renderFleetArea();return}
+  const a=t.dataset.fact,v=S.vessels.find(x=>x.id===S.openVessel);
+  if(a==='backFleet'){S.openVessel=null;render()}
+  else if(a==='newVessel'&&S.canWrite)vesselDlg(null);
+  else if(a==='editVessel'&&v)vesselDlg(v);
+  else if(a==='delVessel'&&v&&S.admin)confirmDlg('Delete this vessel?',`<b>${esc(v.name)}</b> and its ${(v.docs||[]).length} document record(s) will be removed for everyone. A copy is kept in the database history.`,'Delete vessel',async()=>{await db.collection('vessels').doc(v.id).delete();S.openVessel=null;toast('Vessel deleted.')});
+  else if(a==='newDoc'&&v)docDlg(v,t.dataset.type,null);
+  else if(a==='editDoc'&&v)docDlg(v,t.dataset.type,t.dataset.rid);
+  else if(a==='delDoc'&&v&&S.admin){const rid=t.dataset.rid,r=(v.docs||[]).find(x=>x.id===rid);confirmDlg('Delete this record?',`${esc(dtName(r?.type))} ${r?.issued?'of '+fdate(r.issued):''} will be removed from the vessel. The deletion is written to the change log.`,'Delete record',async()=>{const b=clone(v);b.docs=(v.docs||[]).filter(x=>x.id!==rid);b.log=[...(v.log||[]),{at:new Date().toISOString(),by:uid,text:`${dtName(r?.type)} record deleted (${r?.issued?fdate(r.issued):''}${r?.expires?', valid until '+fdate(r.expires):''})`}];await writeV(v.id,b);toast('Record deleted.')})}
+  else if(a==='dtypes'&&S.admin)dtypesDlg();
+  else if(a==='rmDt')t.closest('.dtrow')?.remove();
+  else if(a==='fcsv')fleetCsv();
+  else if(a==='openContract'){S.area='contracts';S.openVessel=null;S.open=t.dataset.id;render();window.scrollTo(0,0)}
+});
+
 document.addEventListener('click',async e=>{
   const fd=e.target.closest('[data-doc]');if(fd){e.preventDefault();window.openDocument?.(fd.dataset.doc,!!fd.dataset.dl);return}
   const t=e.target.closest('[data-act],[data-open],[data-cat],[data-tab],[data-supplier]');if(!t)return;
@@ -791,7 +1004,7 @@ document.addEventListener('click',async e=>{
   else if(a==='rmFam'){t.closest('.famrow').remove()}
   else if(a==='rmSamples'){const sm=S.contracts.filter(x=>x.sample);confirmDlg('Remove sample contracts?',`${sm.length} sample contract(s) will be deleted. Your own contracts are not affected.`,'Remove samples',async()=>{for(const x of sm)await db.collection('contracts').doc(x.id).delete();toast('Sample contracts removed.')})}
 });
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('li[data-open]')){S.open=e.target.dataset.open;render()}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('li[data-open]')){S.open=e.target.dataset.open;render()}if(e.key==='Enter'&&e.target.matches('li[data-vessel]')){S.area='fleet';S.openVessel=e.target.dataset.vessel;render()}});
 form.addEventListener('submit',async e=>{e.preventDefault();const b=form.querySelector('[type=submit]');if(b.disabled)return;b.disabled=true;try{await onSubmit?.()}catch(_){}finally{b.disabled=false}});
 $('#newBtn').addEventListener('click',()=>{if(!db)return toast('The database is not available in this view.');contractDlg(null)});
 $('#q').addEventListener('input',e=>{S.q=e.target.value;renderBody()});
@@ -826,6 +1039,8 @@ async function start(){
   if(user){try{uid=await user.id()}catch(_){}try{const w=await user.can('data.write');if(w===false)S.canWrite=false}catch(_){}try{const o=await user.isOwner();if(o===false)S.admin=false}catch(_){}}
   const timer=setTimeout(()=>{if(!S.loaded){n.dataset.kind='err';n.hidden=false;n.textContent='The database can’t be reached yet. Showing nothing until it answers.'}},10000);
   try{db.doc('settings/families').onSnapshot(d=>{const l=d.exists&&d.data()?.list;if(Array.isArray(l)&&l.length){S.fams=l;render()}},()=>{})}catch(_){}
+  try{db.doc('settings/doctypes').onSnapshot(d=>{const l=d.exists&&d.data()?.list;if(Array.isArray(l)&&l.length){S.dtypes=l;render()}},()=>{})}catch(_){}
+  if(fleetOK())try{db.collection('vessels').onSnapshot(snap=>{S.vessels=snap.docs.map(d=>({id:d.id,...d.data()}));S.fleetLoaded=true;S.fleetErr='';render()},err=>{S.fleetLoaded=true;S.fleetErr=/vessels|relation|schema cache|not exist/i.test(err?.message||'')?'The fleet is not set up in the database yet. The administrator needs to run <b>supabase/03-fleet.sql</b> in Supabase (SQL Editor), then reload this page.':'The fleet could not be loaded: '+esc(err?.message||'error');render()})}catch(_){S.fleetErr='The fleet is not available.'}
   unsub=db.collection('contracts').onSnapshot(snap=>{
     S.contracts=snap.docs.map(d=>({id:d.id,...d.data()}));
     if(!snap.metadata.fromCache){clearTimeout(timer);S.loaded=true;if(n.dataset.kind==='err'){n.dataset.kind='';n.hidden=true}}

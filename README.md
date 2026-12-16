@@ -87,6 +87,13 @@ Para tirar o acesso de alguém: Supabase → *Authentication* → *Users* → (�
 
 > O envio de e-mails embutido do Supabase gratuito é limitado a poucos e-mails por hora. Se for convidar muita gente de uma vez, configure o Resend como SMTP do Supabase (*Authentication* → *Emails* → *SMTP Settings*; host `smtp.resend.com`, porta `465`, usuário `resend`, senha = chave do Resend).
 
+### Documentos da frota (SIRE, CAA, AJB, CTS)
+1. Uma vez só: rode `supabase/03-fleet.sql` no Supabase (SQL Editor → New query → colar → Run).
+2. No sistema, aba **Fleet documents** → **Add vessel** para cada navio, balsa ou rebocador.
+3. Em cada embarcação, **Add document** / **New inspection** / **Renew**. A validade da SIRE é preenchida sozinha (inspeção + 6 meses).
+4. **Document types** (administrador): criar tipos novos, escolher a quem se aplicam (todas, só afretadas, só próprias) e a validade padrão em meses.
+5. Em **Users**, a caixa **Sees the fleet** define quem vê a frota.
+
 ### Esqueci a senha
 Na tela de login, **Forgot your password?** envia um link para criar uma nova.
 

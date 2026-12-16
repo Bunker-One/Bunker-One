@@ -129,6 +129,7 @@
     const parts = [arr(p.countries).length ? arr(p.countries).join(', ') : 'all countries',
       arr(p.categories).length ? arr(p.categories).map(k => (A_CATS.find(c => c[0] === k) || [k, k])[1]).join(', ') : 'all contract types'];
     if (arr(p.services).length) parts.push('services: ' + arr(p.services).map(fn).join(', '));
+    if (p.fleet === false) parts.push('no fleet');
     return parts.join(' · ');
   };
 
@@ -140,6 +141,7 @@
     const { data, error } = await sb.from('profiles').select('*').order('created_at');
     if (error) { d.innerHTML = `<p>${esc(error.message)}</p><div class="dbtn"><button class="btn" type="button" onclick="this.closest('dialog').close()">Close</button></div>`; return; }
     const scoped = data.length && 'countries' in data[0];
+    const hasFleet = data.length && 'fleet' in data[0];
     let fams = A_FAMS.map(([id, name]) => ({ id, name }));
     try { const { data: st } = await sb.from('settings').select('value').eq('key', 'families').maybeSingle(); if (Array.isArray(st?.value?.list) && st.value.list.length) fams = st.value.list; } catch (_) {}
     const roles = [['admin', 'Administrator: everything'], ['editor', 'Editor: adds and edits contracts'], ['viewer', 'Viewer: read only']];
@@ -155,6 +157,7 @@
           <div class="ugrp"><div class="ulab">Countries</div>${A_COUNTRIES.map(c => box('u-c', c, c, p.countries)).join('')}</div>
           <div class="ugrp"><div class="ulab">Contract types</div>${A_CATS.map(([k, l]) => box('u-t', k, l, p.categories)).join('')}</div>
           <div class="ugrp"><div class="ulab">Service families <span class="hint">(service contracts)</span></div>${fams.map(f => box('u-s', f.id, f.name, p.services)).join('')}</div>
+          ${hasFleet ? `<div class="ugrp"><div class="ulab">Fleet</div><label class="uchk"><input type="checkbox" class="u-f"${p.fleet === false ? '' : ' checked'}> Sees the fleet</label></div>` : ''}
           <div class="usum hint"></div></div>` : ''}
       </div>`).join('')}</div>
       <p id="uMsg" class="authmsg"></p>
@@ -164,7 +167,8 @@
       ...(scoped ? {
         countries: [...card.querySelectorAll('.u-c:checked')].map(x => x.value),
         categories: [...card.querySelectorAll('.u-t:checked')].map(x => x.value),
-        services: [...card.querySelectorAll('.u-s:checked')].map(x => x.value)
+        services: [...card.querySelectorAll('.u-s:checked')].map(x => x.value),
+        ...(hasFleet ? { fleet: card.querySelector('.u-f')?.checked ?? true } : {})
       } : {})
     });
     const sum = card => { const s = card.querySelector('.usum'); if (!s) return; const v = read(card); s.textContent = v.role === 'admin' ? '' : 'Sees: ' + window.scopeSummary(v, fams); card.querySelector('.uscope').hidden = v.role === 'admin'; };
@@ -179,7 +183,7 @@
       for (const card of cards) {
         const id = card.dataset.id, orig = data.find(p => p.id === id), v = read(card);
         if (scoped) for (const k of ['countries', 'categories', 'services']) v[k] = v[k].length ? v[k] : null;
-        const same = Object.keys(v).every(k => JSON.stringify(orig[k] ?? null) === JSON.stringify(v[k] ?? null) || (k === 'full_name' && (orig[k] || '') === v[k]));
+        const same = Object.keys(v).every(k => JSON.stringify(orig[k] ?? null) === JSON.stringify(v[k] ?? null) || (k === 'full_name' && (orig[k] || '') === v[k]) || (k === 'fleet' && (orig.fleet ?? true) === v.fleet));
         if (same) continue;
         const { error: e } = await sb.from('profiles').update(v).eq('id', id);
         if (e) { m.textContent = /administrator/i.test(e.message) ? 'At least one administrator is required.' : /column/i.test(e.message) ? 'Run supabase/02-access-by-country-and-type.sql in Supabase first.' : e.message; m.className = 'authmsg bad'; return; }
@@ -192,30 +196,35 @@
   /* ---------- database (same shape the page expects) ---------- */
   const toErr = e => ({ code: e?.code === '42501' || /row-level security|permission|not allowed/i.test(e?.message || '') ? 'invalid_argument' : 'unavailable', message: e?.message || 'Error' });
   const meta = { fromCache: false, hasPendingWrites: false };
-  const listeners = new Set(), settingsListeners = new Map();
-  let loadedOnce = false, timer = null, channel = null;
+  const settingsListeners = new Map();
+  const TABLES = ['contracts', 'vessels'];
+  const T = Object.fromEntries(TABLES.map(t => [t, { listeners: new Set(), loadedOnce: false, timer: null }]));
+  let channel = null;
 
-  async function fetchAll() {
+  async function fetchAll(table) {
     const all = [];
     for (let from = 0; ; from += 1000) {
-      const { data, error } = await sb.from('contracts').select('id,doc').order('id').range(from, from + 999);
+      const { data, error } = await sb.from(table).select('id,doc').order('id').range(from, from + 999);
       if (error) throw error;
       all.push(...data);
       if (data.length < 1000) break;
     }
     return all;
   }
-  function refresh() {
-    clearTimeout(timer);
-    timer = setTimeout(async () => {
+  function refresh(table) {
+    if (!table) { TABLES.forEach(t => T[t].listeners.size && refresh(t)); return; }
+    const st = T[table];
+    clearTimeout(st.timer);
+    st.timer = setTimeout(async () => {
       try {
-        const rows = await fetchAll();
+        const rows = await fetchAll(table);
         const docs = rows.map(r => ({ id: r.id, exists: true, data: () => r.doc, metadata: meta }));
         const snap = { docs, size: docs.length, empty: !docs.length, metadata: meta, docChanges: () => [] };
-        loadedOnce = true;
-        listeners.forEach(l => l.next(snap));
+        st.loadedOnce = true;
+        st.listeners.forEach(l => l.next(snap));
       } catch (e) {
-        if (!loadedOnce) listeners.forEach(l => l.error && l.error(toErr(e)));
+        if (!st.loadedOnce) st.listeners.forEach(l => l.error && l.error(toErr(e)));
+        else if (table === 'vessels') st.listeners.forEach(l => l.error && l.error(toErr(e)));
       }
     }, 120);
   }
@@ -226,21 +235,22 @@
   function live() {
     if (channel) return;
     channel = sb.channel('register')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'contracts' }, refresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'contracts' }, () => refresh('contracts'))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'vessels' }, () => refresh('vessels'))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'settings' }, p => refreshSetting(p.new?.key || p.old?.key))
       .subscribe();
-    window.addEventListener('focus', refresh);
-    setInterval(refresh, 120000);
+    window.addEventListener('focus', () => refresh());
+    setInterval(() => refresh(), 120000);
   }
-  function contractRef(id) {
+  function rowRef(table, id) {
     return {
-      id, path: 'contracts/' + id,
-      async set(doc) { const { error } = await sb.from('contracts').upsert({ id, doc }); if (error) throw toErr(error); refresh(); },
+      id, path: table + '/' + id,
+      async set(doc) { const { error } = await sb.from(table).upsert({ id, doc }); if (error) throw toErr(error); refresh(table); },
       async delete() {
-        const { data, error } = await sb.from('contracts').delete().eq('id', id).select('id');
+        const { data, error } = await sb.from(table).delete().eq('id', id).select('id');
         if (error) throw toErr(error);
         if (!data || !data.length) throw { code: 'invalid_argument', message: 'Not allowed' };
-        refresh();
+        refresh(table);
       }
     };
   }
@@ -255,18 +265,19 @@
       }
     };
   }
+  const newId = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2));
   const db = {
     collection(path) {
-      if (path !== 'contracts') throw new TypeError('Unknown collection ' + path);
+      if (!TABLES.includes(path)) throw new TypeError('Unknown collection ' + path);
       return {
         path,
-        doc: id => contractRef(id || (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2))),
-        onSnapshot(next, error) { const l = { next, error }; listeners.add(l); live(); refresh(); return () => listeners.delete(l); }
+        doc: id => rowRef(path, id || newId()),
+        onSnapshot(next, error) { const l = { next, error }; T[path].listeners.add(l); live(); refresh(path); return () => T[path].listeners.delete(l); }
       };
     },
     doc(path) {
       const [col, id] = path.split('/');
-      if (col === 'contracts') return contractRef(id);
+      if (TABLES.includes(col)) return rowRef(col, id);
       if (col === 'settings') return settingRef(id);
       throw new TypeError('Unknown document ' + path);
     }

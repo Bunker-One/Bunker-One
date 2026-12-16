@@ -53,13 +53,31 @@ function currentValue(c, today) {
   return cur ? cur.value : null;
 }
 
-export function buildEmail(alerts, today, families, appUrl) {
+const DEFAULT_DOCTYPES = [{ id: 'sire', name: 'SIRE inspection', applies: 'all' }, { id: 'caa', name: 'CAA', applies: 'chartered' }, { id: 'ajb', name: 'AJB', applies: 'chartered' }, { id: 'cts', name: 'CTS', applies: 'chartered' }];
+export function findFleetAlerts(vessels, today, dtypes = DEFAULT_DOCTYPES) {
+  const out = [];
+  for (const v of vessels) {
+    if (!v) continue;
+    for (const t of dtypes) {
+      const ok = !t.applies || t.applies === 'all' || (t.applies === 'chartered' && v.ownership === 'Chartered') || (t.applies === 'owned' && v.ownership !== 'Chartered');
+      if (!ok) continue;
+      const recs = (v.docs || []).filter(r => r.type === t.id).sort((a, b) => (a.issued || '').localeCompare(b.issued || '') || (a.at || '').localeCompare(b.at || ''));
+      const r = recs[recs.length - 1];
+      if (!r || !r.expires) continue;
+      const left = daysBetween(today, r.expires);
+      if (MILESTONES.includes(left)) out.push({ left, date: r.expires, vessel: v, type: t, rec: r });
+    }
+  }
+  return out.sort((a, b) => a.left - b.left);
+}
+export function buildEmail(alerts, today, families, appUrl, fleet = []) {
   const fam = id => families[id] || id;
   const groups = MILESTONES.slice().reverse().map(m => [m, alerts.filter(a => a.left === m)]).filter(([, l]) => l.length);
   const row = (k, v) => v ? `<tr><td style="color:#666;padding:2px 12px 2px 0;vertical-align:top">${esc(k)}</td><td style="padding:2px 0">${v}</td></tr>` : '';
+  const fleetHtml = fleet.length ? `<h2 style="margin:28px 0 4px">Fleet documents</h2>${MILESTONES.slice().reverse().map(m => [m, fleet.filter(a => a.left === m)]).filter(([, l]) => l.length).map(([m, list]) => `<h3 style="border-bottom:2px solid #111;padding-bottom:4px;margin:16px 0 8px;color:${m <= 30 ? '#e4002b' : '#111'}">${m} days left</h3>${list.map(a => `<div style="border-bottom:1px solid #ddd;padding:8px 0"><div style="font-weight:bold;font-size:16px">${esc(a.type.name)} expires: ${esc(a.vessel.name)}</div><table style="font-size:14px;border-collapse:collapse;margin-top:4px">${row('Expires', esc(fdate(a.date)))}${row('Vessel', esc([a.vessel.kind, a.vessel.flag, a.vessel.ownership, a.vessel.imo ? 'IMO ' + a.vessel.imo : ''].filter(Boolean).join(', ')))}${row('Number', esc(a.rec.number))}${row('Issued by', esc(a.rec.sire?.company || a.rec.issuer))}${row('Suggested action', esc(a.type.id === 'sire' ? 'Schedule the next SIRE inspection.' : 'Start the renewal with the issuing authority.'))}</table></div>`).join('')}`).join('')}` : '';
   const html = `<div style="font-family:Arial,sans-serif;color:#111;max-width:640px">
   <h2 style="margin:0 0 4px">Contract alerts for ${esc(fdate(today))}</h2>
-  <p style="margin:0 0 16px;color:#666">${alerts.length} deadline${alerts.length === 1 ? '' : 's'} reached a 90, 60, 30 or 15-day mark today.</p>
+  <p style="margin:0 0 16px;color:#666">${alerts.length + fleet.length} deadline${alerts.length + fleet.length === 1 ? '' : 's'} reached a 90, 60, 30 or 15-day mark today.</p>
   ${groups.map(([m, list]) => `<h3 style="border-bottom:2px solid #111;padding-bottom:4px;margin:20px 0 8px;color:${m <= 30 ? '#e4002b' : '#111'}">${m} days left</h3>
   ${list.map(a => {
     const c = a.contract, ct = charterType(c.charterType);
@@ -81,9 +99,11 @@ export function buildEmail(alerts, today, families, appUrl) {
       ${row('Suggested action', esc(a.action))}
       </table></div>`;
   }).join('')}`).join('')}
+  ${fleetHtml}
   ${appUrl ? `<p style="margin-top:20px"><a href="${esc(appUrl)}" style="color:#111;font-weight:bold">Open the Contract Register</a></p>` : ''}
   </div>`;
-  const subject = `Contract alerts: ${alerts.length} deadline${alerts.length === 1 ? '' : 's'} (${fdate(today)})`;
+  const total = alerts.length + fleet.length;
+  const subject = `Contract alerts: ${total} deadline${total === 1 ? '' : 's'} (${fdate(today)})`;
   return { subject, html };
 }
 
@@ -116,20 +136,26 @@ async function main() {
   for (const f of settings[0]?.value?.list || []) families[f.id] = f.name;
 
   const alerts = findAlerts(rows.map(r => r.doc), today);
-  console.log(`${today}: ${rows.length} contracts checked, ${alerts.length} alert(s).`);
-  if (!alerts.length) return;
+  let fleet = [];
+  try {
+    const vrows = await supa('vessels?select=id,doc');
+    const dt = await supa('settings?select=value&key=eq.doctypes');
+    fleet = findFleetAlerts(vrows.map(r => r.doc), today, Array.isArray(dt[0]?.value?.list) && dt[0].value.list.length ? dt[0].value.list : DEFAULT_DOCTYPES);
+  } catch (e) { console.log('Fleet not checked: ' + e.message.slice(0, 120)); }
+  console.log(`${today}: ${rows.length} contracts checked, ${alerts.length} contract alert(s), ${fleet.length} fleet alert(s).`);
+  if (!alerts.length && !fleet.length) return;
 
   const admins = (env.ALERT_TO || '').split(',').map(s => s.trim()).filter(Boolean);
   const perPerson = new Map();
-  for (const email of admins) perPerson.set(email.toLowerCase(), { to: email, list: alerts });
+  for (const email of admins) perPerson.set(email.toLowerCase(), { to: email, list: alerts, fleet });
   for (const a of alerts) {
     const e = (a.contract.ownerEmail || '').trim();
     if (!e || perPerson.has(e.toLowerCase())) continue;
-    perPerson.set(e.toLowerCase(), { to: e, list: alerts.filter(x => (x.contract.ownerEmail || '').trim().toLowerCase() === e.toLowerCase()) });
+    perPerson.set(e.toLowerCase(), { to: e, fleet: [], list: alerts.filter(x => (x.contract.ownerEmail || '').trim().toLowerCase() === e.toLowerCase()) });
   }
   let failed = 0;
-  for (const { to, list } of perPerson.values()) {
-    const { subject, html } = buildEmail(list, today, families, env.APP_URL);
+  for (const { to, list, fleet: fl } of perPerson.values()) {
+    const { subject, html } = buildEmail(list, today, families, env.APP_URL, fl || []);
     try { await send([to], subject, html); } catch (e) { failed++; console.error(e.message); }
   }
   if (failed) process.exit(1);
