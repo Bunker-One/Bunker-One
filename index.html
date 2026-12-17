@@ -246,8 +246,8 @@ input.bad,select.bad,textarea.bad{border:2px solid var(--red)!important;backgrou
 <dialog id="dlg"><form id="dlgForm" novalidate></form></dialog>
 <div id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=22"></script>
-<script src="adapter.js?v=22"></script>
+<script src="config.js?v=23"></script>
+<script src="adapter.js?v=23"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -808,7 +808,7 @@ const APPLIES=[['all','All vessels'],['chartered','Chartered vessels only'],['ow
 const DEF_DT=[{id:'sire',name:'SIRE inspection',applies:'all',months:6,sire:true,issuer:'OCIMF / oil major'},{id:'caa',name:'CAA',applies:'chartered',months:12,issuer:'ANTAQ'},{id:'ajb',name:'AJB',applies:'chartered',months:'',issuer:'Brazilian Navy'},{id:'cts',name:'CTS',applies:'chartered',months:'',issuer:'Brazilian Navy'},{id:'drydock',name:'Next dry-docking',applies:'all',months:'',dock:true}];
 const DOCKTYPES=['Intermediate','Special'];
 const withDock=l=>l.some(t=>t.id==='drydock')?l:[...l,DEF_DT.find(t=>t.id==='drydock')];
-const FDOCKINDS=['Certificate','Inspection report','Letter','Other'];
+const FDOCKINDS=['Certificate','Inspection report','Class Status','Letter','Other'];
 S.vessels=[];S.dtypes=DEF_DT;S.area='contracts';S.openVessel=null;S.fq='';S.fkind='all';S.fleetErr='';S.fleetLoaded=false;
 const fleetOK=()=>{const p=window.APP_PROFILE;return !p||p.role==='admin'||p.fleet!==false};
 const dtName=id=>S.dtypes.find(t=>t.id===id)?.name||id;
