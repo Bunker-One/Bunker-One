@@ -53,7 +53,7 @@ function currentValue(c, today) {
   return cur ? cur.value : null;
 }
 
-const DEFAULT_DOCTYPES = [{ id: 'sire', name: 'SIRE inspection', applies: 'all' }, { id: 'caa', name: 'CAA', applies: 'chartered' }, { id: 'ajb', name: 'AJB', applies: 'chartered' }, { id: 'cts', name: 'CTS', applies: 'chartered' }];
+const DEFAULT_DOCTYPES = [{ id: 'sire', name: 'SIRE inspection', applies: 'all' }, { id: 'caa', name: 'CAA', applies: 'chartered' }, { id: 'ajb', name: 'AJB', applies: 'chartered' }, { id: 'cts', name: 'CTS', applies: 'chartered' }, { id: 'drydock', name: 'Next dry-docking', applies: 'all', dock: true }];
 export function findFleetAlerts(vessels, today, dtypes = DEFAULT_DOCTYPES) {
   const out = [];
   for (const v of vessels) {
@@ -74,7 +74,7 @@ export function buildEmail(alerts, today, families, appUrl, fleet = []) {
   const fam = id => families[id] || id;
   const groups = MILESTONES.slice().reverse().map(m => [m, alerts.filter(a => a.left === m)]).filter(([, l]) => l.length);
   const row = (k, v) => v ? `<tr><td style="color:#666;padding:2px 12px 2px 0;vertical-align:top">${esc(k)}</td><td style="padding:2px 0">${v}</td></tr>` : '';
-  const fleetHtml = fleet.length ? `<h2 style="margin:28px 0 4px">Fleet documents</h2>${MILESTONES.slice().reverse().map(m => [m, fleet.filter(a => a.left === m)]).filter(([, l]) => l.length).map(([m, list]) => `<h3 style="border-bottom:2px solid #111;padding-bottom:4px;margin:16px 0 8px;color:${m <= 30 ? '#e4002b' : '#111'}">${m} days left</h3>${list.map(a => `<div style="border-bottom:1px solid #ddd;padding:8px 0"><div style="font-weight:bold;font-size:16px">${esc(a.type.name)} expires: ${esc(a.vessel.name)}</div><table style="font-size:14px;border-collapse:collapse;margin-top:4px">${row('Expires', esc(fdate(a.date)))}${row('Vessel', esc([a.vessel.kind, a.vessel.flag, a.vessel.ownership, a.vessel.imo ? 'IMO ' + a.vessel.imo : ''].filter(Boolean).join(', ')))}${row('Number', esc(a.rec.number))}${row('Issued by', esc(a.rec.sire?.company || a.rec.issuer))}${row('Suggested action', esc(a.type.id === 'sire' ? 'Schedule the next SIRE inspection.' : 'Start the renewal with the issuing authority.'))}</table></div>`).join('')}`).join('')}` : '';
+  const fleetHtml = fleet.length ? `<h2 style="margin:28px 0 4px">Fleet documents</h2>${MILESTONES.slice().reverse().map(m => [m, fleet.filter(a => a.left === m)]).filter(([, l]) => l.length).map(([m, list]) => `<h3 style="border-bottom:2px solid #111;padding-bottom:4px;margin:16px 0 8px;color:${m <= 30 ? '#e4002b' : '#111'}">${m} days left</h3>${list.map(a => `<div style="border-bottom:1px solid #ddd;padding:8px 0"><div style="font-weight:bold;font-size:16px">${esc(a.type.dock ? (a.rec.dockType ? a.rec.dockType + ' dry-docking due' : 'Dry-docking due') : a.type.name + ' expires')}: ${esc(a.vessel.name)}</div><table style="font-size:14px;border-collapse:collapse;margin-top:4px">${row(a.type.dock ? 'Docking date' : 'Expires', esc(fdate(a.date)))}${row('Vessel', esc([a.vessel.kind, a.vessel.flag, a.vessel.ownership, a.vessel.imo ? 'IMO ' + a.vessel.imo : ''].filter(Boolean).join(', ')))}${row('Number', esc(a.rec.number))}${row(a.type.dock ? 'Shipyard' : 'Issued by', esc(a.rec.sire?.company || a.rec.issuer))}${row('Suggested action', esc(a.type.dock ? 'Confirm the shipyard slot, class survey and off-hire plan.' : a.type.id === 'sire' ? 'Schedule the next SIRE inspection.' : 'Start the renewal with the issuing authority.'))}</table></div>`).join('')}`).join('')}` : '';
   const html = `<div style="font-family:Arial,sans-serif;color:#111;max-width:640px">
   <h2 style="margin:0 0 4px">Contract alerts for ${esc(fdate(today))}</h2>
   <p style="margin:0 0 16px;color:#666">${alerts.length + fleet.length} deadline${alerts.length + fleet.length === 1 ? '' : 's'} reached a 90, 60, 30 or 15-day mark today.</p>
@@ -140,7 +140,9 @@ async function main() {
   try {
     const vrows = await supa('vessels?select=id,doc');
     const dt = await supa('settings?select=value&key=eq.doctypes');
-    fleet = findFleetAlerts(vrows.map(r => r.doc), today, Array.isArray(dt[0]?.value?.list) && dt[0].value.list.length ? dt[0].value.list : DEFAULT_DOCTYPES);
+    let types = Array.isArray(dt[0]?.value?.list) && dt[0].value.list.length ? dt[0].value.list : DEFAULT_DOCTYPES;
+    if (!types.some(t => t.id === 'drydock')) types = [...types, DEFAULT_DOCTYPES.find(t => t.id === 'drydock')];
+    fleet = findFleetAlerts(vrows.map(r => r.doc), today, types);
   } catch (e) { console.log('Fleet not checked: ' + e.message.slice(0, 120)); }
   console.log(`${today}: ${rows.length} contracts checked, ${alerts.length} contract alert(s), ${fleet.length} fleet alert(s).`);
   if (!alerts.length && !fleet.length) return;

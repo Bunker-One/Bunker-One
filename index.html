@@ -246,8 +246,8 @@ input.bad,select.bad,textarea.bad{border:2px solid var(--red)!important;backgrou
 <dialog id="dlg"><form id="dlgForm" novalidate></form></dialog>
 <div id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=21"></script>
-<script src="adapter.js?v=21"></script>
+<script src="config.js?v=22"></script>
+<script src="adapter.js?v=22"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -805,17 +805,22 @@ async function write(id,body){
 const VKINDS=['Ship','Barge','Tug'];
 const OWN=[['Owned','Owned'],['Chartered','Chartered']];
 const APPLIES=[['all','All vessels'],['chartered','Chartered vessels only'],['owned','Owned vessels only']];
-const DEF_DT=[{id:'sire',name:'SIRE inspection',applies:'all',months:6,sire:true,issuer:'OCIMF / oil major'},{id:'caa',name:'CAA',applies:'chartered',months:12,issuer:'ANTAQ'},{id:'ajb',name:'AJB',applies:'chartered',months:'',issuer:'Brazilian Navy'},{id:'cts',name:'CTS',applies:'chartered',months:'',issuer:'Brazilian Navy'}];
+const DEF_DT=[{id:'sire',name:'SIRE inspection',applies:'all',months:6,sire:true,issuer:'OCIMF / oil major'},{id:'caa',name:'CAA',applies:'chartered',months:12,issuer:'ANTAQ'},{id:'ajb',name:'AJB',applies:'chartered',months:'',issuer:'Brazilian Navy'},{id:'cts',name:'CTS',applies:'chartered',months:'',issuer:'Brazilian Navy'},{id:'drydock',name:'Next dry-docking',applies:'all',months:'',dock:true}];
+const DOCKTYPES=['Intermediate','Special'];
+const withDock=l=>l.some(t=>t.id==='drydock')?l:[...l,DEF_DT.find(t=>t.id==='drydock')];
 const FDOCKINDS=['Certificate','Inspection report','Letter','Other'];
 S.vessels=[];S.dtypes=DEF_DT;S.area='contracts';S.openVessel=null;S.fq='';S.fkind='all';S.fleetErr='';S.fleetLoaded=false;
 const fleetOK=()=>{const p=window.APP_PROFILE;return !p||p.role==='admin'||p.fleet!==false};
 const dtName=id=>S.dtypes.find(t=>t.id===id)?.name||id;
 const applies=(t,v)=>t.applies==='all'||!t.applies||(t.applies==='chartered'&&v.ownership==='Chartered')||(t.applies==='owned'&&v.ownership!=='Chartered');
-const recsOf=(v,type)=>[...(v.docs||[])].filter(r=>r.type===type).sort((a,b)=>(a.issued||'').localeCompare(b.issued||'')||(a.at||'').localeCompare(b.at||''));
+const recsOf=(v,type)=>[...(v.docs||[])].filter(r=>r.type===type).sort((a,b)=>(a.issued||a.expires||'').localeCompare(b.issued||b.expires||'')||(a.at||'').localeCompare(b.at||''));
 const curRec=(v,type)=>recsOf(v,type).pop()||null;
 function docState(v,t){if(!applies(t,v)&&!recsOf(v,t.id).length)return{st:'na'};const r=curRec(v,t.id);if(!r)return{st:'miss'};if(!r.expires)return{st:'noexp',r};const u=until(r.expires);return{st:u<0?'bad':u<=90?'warn':'ok',r,u}}
 const ST_LABEL={ok:'Valid',warn:'Expiring',bad:'Expired',miss:'Missing',noexp:'No expiry',na:'Not required'};
-function fleetDeadlines(v){return S.dtypes.flatMap(t=>{if(!applies(t,v))return[];const r=curRec(v,t.id);if(!r?.expires||r.expires<TODAY)return[];const u=until(r.expires);return[{d:r.expires,u,k:`${t.name} expires`,t,v,m:MILES.filter(m=>u<=m).pop()}]})}
+const DOCK_LABEL={ok:'Scheduled',warn:'Coming up',bad:'Overdue',miss:'Not scheduled',noexp:'No date',na:'Not required'};
+const stLabel=(t,st)=>(t.dock?DOCK_LABEL:ST_LABEL)[st];
+const dockShort=r=>r?.dockType==='Special'?'Special':r?.dockType==='Intermediate'?'Intermediate':'';
+function fleetDeadlines(v){return S.dtypes.flatMap(t=>{if(!applies(t,v))return[];const r=curRec(v,t.id);if(!r?.expires||r.expires<TODAY)return[];const u=until(r.expires);return[{d:r.expires,u,k:t.dock?`${r.dockType?r.dockType+' dry-docking':'Dry-docking'} due`:`${t.name} expires`,t,v,m:MILES.filter(m=>u<=m).pop()}]})}
 async function writeV(id,body){
   if(!db)throw new Error('no db');
   if(S.busy){toast('Still saving the last change, try again in a moment.');throw new Error('busy')}
@@ -837,7 +842,7 @@ function renderFleetArea(){
   const list=S.vessels.filter(x=>(S.fkind==='all'||x.kind===S.fkind)&&(!q||[x.name,x.imo,x.flag,x.kind,x.ownership].join(' ').toLowerCase().includes(q))).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
   let bad=0,warn=0,miss=0;S.vessels.forEach(x=>S.dtypes.forEach(t=>{const s=docState(x,t).st;if(s==='bad')bad++;else if(s==='warn')warn++;else if(s==='miss')miss++}));
   const cell=(x,t)=>{const s=docState(x,t);if(s.st==='na')return`<td class="fc na"><span>—</span></td>`;
-    return`<td class="fc ${s.st}"><button type="button" class="fcb" data-vessel="${esc(x.id)}">${s.st==='miss'?'Missing':s.st==='noexp'?'No expiry':`<b class="nw">${fdate(s.r.expires)}</b><span class="small">${s.u<0?Math.abs(s.u)+' days ago':s.u===0?'today':s.u+' days'}</span>`}</button></td>`};
+    return`<td class="fc ${s.st}"><button type="button" class="fcb" data-vessel="${esc(x.id)}">${s.st==='miss'?(t.dock?'Not scheduled':'Missing'):s.st==='noexp'?'No expiry':`<b class="nw">${fdate(s.r.expires)}</b><span class="small">${t.dock&&s.r.dockType?esc(s.r.dockType)+' · ':''}${s.u<0?Math.abs(s.u)+' days ago':s.u===0?'today':s.u+' days'}</span>`}</button></td>`};
   const kinds=['all',...VKINDS];
   box.innerHTML=`<div class="kpis" style="border-top:2px solid var(--ink)">
     <div class="kpi"><div class="num">${S.vessels.length}</div><div class="lab">Vessels in the fleet</div><div class="det">${VKINDS.map(k=>`${S.vessels.filter(x=>x.kind===k).length} ${k.toLowerCase()}${S.vessels.filter(x=>x.kind===k).length===1?'':'s'}`).join(' · ')}</div></div>
@@ -858,11 +863,11 @@ function renderVessel(v){
   const w=S.canWrite,ct=v.contractId&&S.contracts.find(c=>c.id===v.contractId);
   const types=S.dtypes.filter(t=>applies(t,v)||recsOf(v,t.id).length);
   const sec=t=>{const s=docState(v,t),r=s.r,hist=recsOf(v,t.id).slice(0,-1).reverse();
-    return`<div class="sec vdoc ${s.st}"><h3>${esc(t.name)} <span class="badge vb ${s.st}">${ST_LABEL[s.st]}</span>${w?`<span style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">${r?`<button class="btn small" type="button" data-fact="editDoc" data-type="${esc(t.id)}" data-rid="${esc(r.id)}">Edit</button>`:''}<button class="btn small ${r?'':'primary'}" type="button" data-fact="newDoc" data-type="${esc(t.id)}">${r?(t.sire?'New inspection':'Renew'):(t.sire?'Add inspection':'Add document')}</button></span>`:''}</h3>
-    ${r?`<div class="vgrid"><div><div class="muted small" style="font-weight:600">${t.sire?'Valid until':'Expires'}</div><div class="num" style="font-size:clamp(26px,3vw,36px);white-space:nowrap">${r.expires?fdate(r.expires):'No expiry'}</div>${r.expires?`<div class="${s.st==='bad'||s.st==='warn'?'st-Expiring':'muted'}" style="font-weight:600">${s.u<0?`Expired ${Math.abs(s.u)} days ago`:s.u===0?'Expires today':`${s.u} days left`}</div>`:''}</div>
-      <dl class="facts" style="margin:0">${t.sire?`<div><dt>Inspection date</dt><dd>${fdate(r.issued)}</dd></div><div><dt>Inspected by</dt><dd>${esc(r.sire?.company||'—')}</dd></div><div><dt>Port</dt><dd>${esc(r.sire?.port||'—')}</dd></div><div><dt>Observations</dt><dd>${r.sire?.obs!==''&&r.sire?.obs!=null?`${r.sire.obs} total${r.sire.obsOpen!==''&&r.sire.obsOpen!=null?`, <span class="${Number(r.sire.obsOpen)>0?'st-Expiring':''}">${r.sire.obsOpen} open</span>`:''}`:'—'}</dd></div><div><dt>Report no.</dt><dd>${esc(r.number||'—')}</dd></div>`:`<div><dt>Number</dt><dd>${esc(r.number||'—')}</dd></div><div><dt>Issued by</dt><dd>${esc(r.issuer||'—')}</dd></div><div><dt>Issued</dt><dd>${fdate(r.issued)}</dd></div>`}
-      <div style="grid-column:1/-1"><dt>Documents</dt><dd>${filesOf(r).length?filesOf(r).map(f=>`<div>${docLink(f)}</div>`).join(''):'<span class="muted">None attached</span>'}</dd></div>${r.notes?`<div style="grid-column:1/-1"><dt>Notes</dt><dd style="font-weight:400">${esc(r.notes)}</dd></div>`:''}</dl></div>`:`<p class="muted">${applies(t,v)?'Not recorded yet.':'Not required for this vessel.'}</p>`}
-    ${hist.length?`<details style="margin-top:10px"><summary class="small" style="font-weight:600">${hist.length} earlier record${hist.length===1?'':'s'}</summary><div class="scroll"><table class="stack"><thead><tr><th>${t.sire?'Inspection':'Issued'}</th><th>Expires</th><th>${t.sire?'Inspected by':'Number'}</th><th>Documents</th><th></th></tr></thead><tbody>${hist.map(h=>`<tr><td class="first nw">${fdate(h.issued)}</td><td class="nw">${h.expires?fdate(h.expires):'—'}</td><td>${esc(t.sire?(h.sire?.company||'—'):(h.number||'—'))}</td><td>${filesOf(h).map(f=>`<div>${docLink(f)}</div>`).join('')||'—'}</td><td>${w?`<button class="btn small" type="button" data-fact="editDoc" data-type="${esc(t.id)}" data-rid="${esc(h.id)}">Edit</button>`:''}</td></tr>`).join('')}</tbody></table></div></details>`:''}</div>`};
+    return`<div class="sec vdoc ${s.st}"><h3>${esc(t.name)} <span class="badge vb ${s.st}">${stLabel(t,s.st)}</span>${w?`<span style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">${r?`<button class="btn small" type="button" data-fact="editDoc" data-type="${esc(t.id)}" data-rid="${esc(r.id)}">Edit</button>`:''}<button class="btn small ${r?'':'primary'}" type="button" data-fact="newDoc" data-type="${esc(t.id)}">${t.dock?(r?'Docking done: set next':'Set next dry-docking'):r?(t.sire?'New inspection':'Renew'):(t.sire?'Add inspection':'Add document')}</button></span>`:''}</h3>
+    ${r?`<div class="vgrid"><div><div class="muted small" style="font-weight:600">${t.dock?(r.dockType?r.dockType+' dry-docking':'Next dry-docking'):t.sire?'Valid until':'Expires'}</div><div class="num" style="font-size:clamp(26px,3vw,36px);white-space:nowrap">${r.expires?fdate(r.expires):'No expiry'}</div>${r.expires?`<div class="${s.st==='bad'||s.st==='warn'?'st-Expiring':'muted'}" style="font-weight:600">${s.u<0?`${t.dock?'Overdue by':'Expired'} ${Math.abs(s.u)} days${t.dock?'':' ago'}`:s.u===0?(t.dock?'Due today':'Expires today'):`${s.u} days left`}</div>`:''}</div>
+      <dl class="facts" style="margin:0">${t.dock?`<div><dt>Docking type</dt><dd>${esc(r.dockType||'—')}</dd></div><div><dt>Shipyard / location</dt><dd>${esc(r.issuer||'—')}</dd></div><div><dt>Last dry-docking</dt><dd>${r.issued?fdate(r.issued):'—'}</dd></div>`:t.sire?`<div><dt>Inspection date</dt><dd>${fdate(r.issued)}</dd></div><div><dt>Inspected by</dt><dd>${esc(r.sire?.company||'—')}</dd></div><div><dt>Port</dt><dd>${esc(r.sire?.port||'—')}</dd></div><div><dt>Observations</dt><dd>${r.sire?.obs!==''&&r.sire?.obs!=null?`${r.sire.obs} total${r.sire.obsOpen!==''&&r.sire.obsOpen!=null?`, <span class="${Number(r.sire.obsOpen)>0?'st-Expiring':''}">${r.sire.obsOpen} open</span>`:''}`:'—'}</dd></div><div><dt>Report no.</dt><dd>${esc(r.number||'—')}</dd></div>`:`<div><dt>Number</dt><dd>${esc(r.number||'—')}</dd></div><div><dt>Issued by</dt><dd>${esc(r.issuer||'—')}</dd></div><div><dt>Issued</dt><dd>${fdate(r.issued)}</dd></div>`}
+      <div style="grid-column:1/-1"><dt>Documents</dt><dd>${filesOf(r).length?filesOf(r).map(f=>`<div>${docLink(f)}</div>`).join(''):'<span class="muted">None attached</span>'}</dd></div>${r.notes?`<div style="grid-column:1/-1"><dt>Notes</dt><dd style="font-weight:400">${esc(r.notes)}</dd></div>`:''}</dl></div>`:`<p class="muted">${applies(t,v)?(t.dock?'No dry-docking scheduled yet.':'Not recorded yet.'):'Not required for this vessel.'}</p>`}
+    ${hist.length?`<details style="margin-top:10px"><summary class="small" style="font-weight:600">${hist.length} earlier record${hist.length===1?'':'s'}</summary><div class="scroll"><table class="stack"><thead><tr><th>${t.dock?'Last docking':t.sire?'Inspection':'Issued'}</th><th>${t.dock?'Next docking':'Expires'}</th><th>${t.dock?'Type':t.sire?'Inspected by':'Number'}</th><th>Documents</th><th></th></tr></thead><tbody>${hist.map(h=>`<tr><td class="first nw">${h.issued?fdate(h.issued):'—'}</td><td class="nw">${h.expires?fdate(h.expires):'—'}</td><td>${esc(t.dock?(h.dockType||'—'):t.sire?(h.sire?.company||'—'):(h.number||'—'))}</td><td>${filesOf(h).map(f=>`<div>${docLink(f)}</div>`).join('')||'—'}</td><td>${w?`<button class="btn small" type="button" data-fact="editDoc" data-type="${esc(t.id)}" data-rid="${esc(h.id)}">Edit</button>`:''}</td></tr>`).join('')}</tbody></table></div></details>`:''}</div>`};
   $('#vessel').innerHTML=`<button class="link back" type="button" data-fact="backFleet">← Fleet</button>
   <div class="head"><div><h1>${esc(v.name)}</h1><p class="sub">${esc([v.kind,v.flag,v.ownership].filter(Boolean).join(' · '))}</p></div>
   ${w?`<div class="actions"><button class="btn" type="button" data-fact="editVessel">Edit vessel</button>${S.admin?'<button class="btn danger" type="button" data-fact="delVessel">Delete</button>':''}</div>`:''}</div>
@@ -906,9 +911,13 @@ function docDlg(v,typeId,rid){
   const rec=rid?(v.docs||[]).find(r=>r.id===rid):null,isNew=!rec,last=curRec(v,t.id);
   const d=rec||{issuer:last?.issuer||t.issuer||'',sire:{company:'',port:'',obs:'',obsOpen:''}};
   const ex=filesOf(rec||{});
-  openDlg(`<h2>${isNew?(t.sire?'New SIRE inspection':(last?'Renew ':'Add ')+esc(t.name)):'Edit '+esc(t.name)}</h2><p class="hint" style="font-size:15px">${esc(v.name)}.${isNew&&last?' The current record stays in the history.':''}${t.months?` Validity: ${t.months} months${t.sire?' from the inspection date':' from the issue date'} (you can change the date).`:''}</p>
+  openDlg(`<h2>${t.dock?(isNew?(last?'Dry-docking done: set the next one':'Set next dry-docking'):'Edit dry-docking'):isNew?(t.sire?'New SIRE inspection':(last?'Renew ':'Add ')+esc(t.name)):'Edit '+esc(t.name)}</h2><p class="hint" style="font-size:15px">${esc(v.name)}.${isNew&&last?' The current record stays in the history.':''}${t.months?` Validity: ${t.months} months${t.sire?' from the inspection date':' from the issue date'} (you can change the date).`:''}</p>
   <div class="fgrid">
-  ${t.sire?`<label>Inspection date *<input type="date" id="r-iss" value="${esc(d.issued||'')}"></label>
+  ${t.dock?`<label>Docking type *<select id="r-dock">${d.dockType?'':'<option value="" selected disabled>Choose</option>'}${opt(DOCKTYPES,d.dockType||'')}</select></label>
+  <label>Next dry-docking date *<input type="date" id="r-exp" value="${esc(d.expires||'')}"></label>
+  <label>Shipyard / location <span class="hint">optional</span><input id="r-issuer" value="${esc(d.issuer||'')}" maxlength="80"></label>
+  <label>Last dry-docking date <span class="hint">optional</span><input type="date" id="r-iss" value="${esc(d.issued||(isNew&&last?last.expires:'')||'')}"></label>`
+  :t.sire?`<label>Inspection date *<input type="date" id="r-iss" value="${esc(d.issued||'')}"></label>
   <label>Valid until *<input type="date" id="r-exp" value="${esc(d.expires||'')}"></label>
   <label>Inspected by <span class="hint">company / oil major</span><input id="r-comp" value="${esc(d.sire?.company||'')}" maxlength="80"></label>
   <label>Port<input id="r-port" value="${esc(d.sire?.port||'')}" maxlength="80"></label>
@@ -920,25 +929,26 @@ function docDlg(v,typeId,rid){
   <label>Issue date *<input type="date" id="r-iss" value="${esc(d.issued||'')}"></label>
   <label>Expiry date <span class="hint">leave empty if it has none</span><input type="date" id="r-exp" value="${esc(d.expires||'')}"></label>`}
   <label class="full">Notes<textarea id="r-notes" rows="2" maxlength="2000">${esc(d.notes||'')}</textarea></label>
-  ${docsHtml(ex,t.sire?'Inspection report':'Certificate',FDOCKINDS)}
+  ${docsHtml(ex,t.sire?'Inspection report':t.dock?'Other':'Certificate',FDOCKINDS)}
   </div>
   <div class="dbtn">${!isNew&&S.admin?`<button type="button" class="btn danger" data-fact="delDoc" data-rid="${esc(rec.id)}" style="margin-right:auto">Delete record</button>`:''}<button type="button" class="btn" data-act="close">Cancel</button><button type="submit" class="btn primary">${isNew?'Save':'Save correction'}</button></div>`,async()=>{
-    const r={...(rec||{}),id:rec?.id||lid(),type:t.id,number:val('r-num'),issuer:t.sire?(d.issuer||t.issuer||''):val('r-issuer'),issued:val('r-iss'),expires:val('r-exp'),notes:val('r-notes')};
+    const r={...(rec||{}),id:rec?.id||lid(),type:t.id,number:t.dock?'':val('r-num'),issuer:t.sire?(d.issuer||t.issuer||''):val('r-issuer'),issued:val('r-iss'),expires:val('r-exp'),notes:val('r-notes')};
+    if(t.dock)r.dockType=val('r-dock');
     if(t.sire)r.sire={company:val('r-comp'),port:val('r-port'),obs:val('r-obs')===''?'':Number(val('r-obs')),obsOpen:val('r-open')===''?'':Number(val('r-open'))};
-    const P=[];if(!r.issued)P.push(['r-iss',t.sire?'Fill in the inspection date':'Fill in the issue date']);if(t.sire&&!r.expires)P.push(['r-exp','Fill in the validity date']);if(r.expires&&r.issued&&r.expires<r.issued)P.push(['r-exp','The expiry is before the issue date']);
+    const P=[];if(t.dock){if(!r.dockType)P.push(['r-dock','Choose intermediate or special']);if(!r.expires)P.push(['r-exp','Fill in the next dry-docking date'])}else if(!r.issued)P.push(['r-iss',t.sire?'Fill in the inspection date':'Fill in the issue date']);if(t.sire&&!r.expires)P.push(['r-exp','Fill in the validity date']);if(r.expires&&r.issued&&r.expires<r.issued)P.push(['r-exp',t.dock?'The next docking is before the last one':'The expiry is before the issue date']);
     if(t.sire&&r.sire.obsOpen!==''&&r.sire.obs!==''&&r.sire.obsOpen>r.sire.obs)P.push(['r-open','More open than total observations']);
     if(P.length)return formErr(`${P.length===1?'One field needs attention':P.length+' fields need attention'}:<ul style="margin:6px 0 0;padding-left:20px;font-weight:500">${P.map(x=>`<li>${x[1]}</li>`).join('')}</ul>`,P);
     const dr=await readDocs(ex);if(dr===false)return;r.files=dr.files;delete r.file;
     const now=new Date().toISOString(),b=clone(v);
-    if(isNew){r.at=now;r.by=uid;b.docs=[...(v.docs||[]),r];b.log=[...(v.log||[]),{at:now,by:uid,text:`${t.name} ${last?(t.sire?'new inspection':'renewed'):'added'}: ${t.sire?'inspected '+fdate(r.issued)+', ':''}${r.expires?'valid until '+fdate(r.expires):'no expiry'}${r.number?' (no. '+r.number+')':''}`}]}
-    else{r.editedAt=now;r.editedBy=uid;b.docs=(v.docs||[]).map(x=>x.id===rec.id?r:x);const ch=[];if(rec.issued!==r.issued)ch.push(`${t.sire?'inspection':'issue'} date ${fdate(rec.issued)} → ${fdate(r.issued)}`);if((rec.expires||'')!==(r.expires||''))ch.push(`expiry ${rec.expires?fdate(rec.expires):'none'} → ${r.expires?fdate(r.expires):'none'}`);if((rec.number||'')!==(r.number||''))ch.push(`number ${rec.number||'none'} → ${r.number||'none'}`);ch.push(...dr.notes);b.log=[...(v.log||[]),{at:now,by:uid,text:`${t.name} corrected${ch.length?': '+ch.join('; '):''}`}]}
+    if(isNew){r.at=now;r.by=uid;b.docs=[...(v.docs||[]),r];b.log=[...(v.log||[]),{at:now,by:uid,text:t.dock?`Next dry-docking set: ${r.dockType}, ${fdate(r.expires)}${r.issuer?' at '+r.issuer:''}${r.issued?' (last docking '+fdate(r.issued)+')':''}`:`${t.name} ${last?(t.sire?'new inspection':'renewed'):'added'}: ${t.sire?'inspected '+fdate(r.issued)+', ':''}${r.expires?'valid until '+fdate(r.expires):'no expiry'}${r.number?' (no. '+r.number+')':''}`}]}
+    else{r.editedAt=now;r.editedBy=uid;b.docs=(v.docs||[]).map(x=>x.id===rec.id?r:x);const ch=[];if((rec.dockType||'')!==(r.dockType||''))ch.push(`docking type ${rec.dockType||'none'} → ${r.dockType}`);if((rec.issued||'')!==(r.issued||''))ch.push(`${t.dock?'last docking':t.sire?'inspection':'issue'} date ${rec.issued?fdate(rec.issued):'none'} → ${r.issued?fdate(r.issued):'none'}`);if((rec.expires||'')!==(r.expires||''))ch.push(`${t.dock?'next docking':'expiry'} ${rec.expires?fdate(rec.expires):'none'} → ${r.expires?fdate(r.expires):'none'}`);if((rec.number||'')!==(r.number||''))ch.push(`number ${rec.number||'none'} → ${r.number||'none'}`);ch.push(...dr.notes);b.log=[...(v.log||[]),{at:now,by:uid,text:`${t.name} corrected${ch.length?': '+ch.join('; '):''}`}]}
     await writeV(v.id,b);dlg.close();toast(`${t.name} saved.`);
   });
   if(t.months){const iss=form.querySelector('#r-iss'),exp=form.querySelector('#r-exp');let touched=!!d.expires;exp.addEventListener('input',()=>{touched=true});iss.addEventListener('change',()=>{if(!touched&&iss.value)exp.value=addMonths(iss.value,Number(t.months))});iss.addEventListener('input',()=>{if(!touched&&iss.value)exp.value=addMonths(iss.value,Number(t.months))})}
 }
 function dtypesDlg(){
   const used=id=>S.vessels.some(v=>(v.docs||[]).some(r=>r.type===id));
-  const row=t=>`<div class="dtrow" data-id="${esc(t.id)}"><input class="dt-name" value="${esc(t.name)}" maxlength="40" aria-label="Name"><select class="dt-app" aria-label="Applies to">${opt(APPLIES,t.applies||'all')}</select><input class="dt-m" type="number" min="0" step="1" value="${esc(t.months??'')}" placeholder="months" aria-label="Validity in months">${t.sire||used(t.id)?'<span></span>':'<button type="button" class="btn small" data-fact="rmDt">Remove</button>'}</div>`;
+  const row=t=>`<div class="dtrow" data-id="${esc(t.id)}"><input class="dt-name" value="${esc(t.name)}" maxlength="40" aria-label="Name"><select class="dt-app" aria-label="Applies to">${opt(APPLIES,t.applies||'all')}</select><input class="dt-m" type="number" min="0" step="1" value="${esc(t.months??'')}" placeholder="months" aria-label="Validity in months">${t.sire||t.dock||used(t.id)?'<span></span>':'<button type="button" class="btn small" data-fact="rmDt">Remove</button>'}</div>`;
   openDlg(`<h2>Document types</h2><p class="hint" style="font-size:15px">Each type becomes a column of the fleet table. “Applies to” decides which vessels must have it; the validity in months pre-fills the expiry date (leave empty if it varies). A type already recorded on a vessel can’t be removed.</p>
   <div class="dtrow dthead"><span>Name</span><span>Applies to</span><span>Validity (months)</span><span></span></div>
   <div id="dtList">${S.dtypes.map(row).join('')}</div>
@@ -955,9 +965,9 @@ function dtypesDlg(){
 }
 async function fleetCsv(){
   const q=v=>{const s=String(v??'');return/[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
-  const rows=[['Vessel','Type','IMO','Flag','Ownership','Country','Document','Status','Number','Issued by','Issued / inspected','Expires','Days left','SIRE inspected by','SIRE port','SIRE observations','SIRE open observations','Files','Record']];
-  S.vessels.forEach(v=>S.dtypes.forEach(t=>{const s=docState(v,t);const recs=recsOf(v,t.id);if(!recs.length){if(s.st!=='na')rows.push([v.name,v.kind,v.imo,v.flag,v.ownership,v.country,t.name,ST_LABEL[s.st],'','','','','','','','','','','']);return}
-    recs.forEach((r,i)=>rows.push([v.name,v.kind,v.imo,v.flag,v.ownership,v.country,t.name,i===recs.length-1?ST_LABEL[s.st]:'Superseded',r.number,r.issuer,r.issued,r.expires,r.expires?until(r.expires):'',r.sire?.company||'',r.sire?.port||'',r.sire?.obs??'',r.sire?.obsOpen??'',filesOf(r).map(f=>f.name).join('; '),i===recs.length-1?'Current':'History']))}));
+  const rows=[['Vessel','Type','IMO','Flag','Ownership','Country','Document','Status','Number','Issued by','Issued / inspected','Expires','Days left','SIRE inspected by','SIRE port','SIRE observations','SIRE open observations','Docking type','Files','Record']];
+  S.vessels.forEach(v=>S.dtypes.forEach(t=>{const s=docState(v,t);const recs=recsOf(v,t.id);if(!recs.length){if(s.st!=='na')rows.push([v.name,v.kind,v.imo,v.flag,v.ownership,v.country,t.name,stLabel(t,s.st),'','','','','','','','','','','','']);return}
+    recs.forEach((r,i)=>rows.push([v.name,v.kind,v.imo,v.flag,v.ownership,v.country,t.name,i===recs.length-1?stLabel(t,s.st):'Superseded',r.number,r.issuer,r.issued,r.expires,r.expires?until(r.expires):'',r.sire?.company||'',r.sire?.port||'',r.sire?.obs??'',r.sire?.obsOpen??'',r.dockType||'',filesOf(r).map(f=>f.name).join('; '),i===recs.length-1?'Current':'History']))}));
   const csv='﻿'+rows.map(r=>r.map(q).join(',')).join('\r\n'),name=`fleet-documents-${TODAY}.csv`;
   if(downloads){try{await downloads.save({filename:name,data:csv});return}catch(e){if(e?.code==='declined')return}}
   try{await navigator.clipboard.writeText(csv);toast('CSV copied to the clipboard.')}catch(_){toast('Export is not available in this view.')}
@@ -1039,7 +1049,7 @@ async function start(){
   if(user){try{uid=await user.id()}catch(_){}try{const w=await user.can('data.write');if(w===false)S.canWrite=false}catch(_){}try{const o=await user.isOwner();if(o===false)S.admin=false}catch(_){}}
   const timer=setTimeout(()=>{if(!S.loaded){n.dataset.kind='err';n.hidden=false;n.textContent='The database can’t be reached yet. Showing nothing until it answers.'}},10000);
   try{db.doc('settings/families').onSnapshot(d=>{const l=d.exists&&d.data()?.list;if(Array.isArray(l)&&l.length){S.fams=l;render()}},()=>{})}catch(_){}
-  try{db.doc('settings/doctypes').onSnapshot(d=>{const l=d.exists&&d.data()?.list;if(Array.isArray(l)&&l.length){S.dtypes=l;render()}},()=>{})}catch(_){}
+  try{db.doc('settings/doctypes').onSnapshot(d=>{const l=d.exists&&d.data()?.list;if(Array.isArray(l)&&l.length){S.dtypes=withDock(l);render()}},()=>{})}catch(_){}
   if(fleetOK())try{db.collection('vessels').onSnapshot(snap=>{S.vessels=snap.docs.map(d=>({id:d.id,...d.data()}));S.fleetLoaded=true;S.fleetErr='';render()},err=>{S.fleetLoaded=true;S.fleetErr=/vessels|relation|schema cache|not exist/i.test(err?.message||'')?'The fleet is not set up in the database yet. The administrator needs to run <b>supabase/03-fleet.sql</b> in Supabase (SQL Editor), then reload this page.':'The fleet could not be loaded: '+esc(err?.message||'error');render()})}catch(_){S.fleetErr='The fleet is not available.'}
   unsub=db.collection('contracts').onSnapshot(snap=>{
     S.contracts=snap.docs.map(d=>({id:d.id,...d.data()}));
